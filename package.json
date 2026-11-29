@@ -1,8 +1,8 @@
 {
   "name": "next-app-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Sign-in, API tokens, the MCP endpoint and its OAuth, REST with OpenAPI, migrations and multipart uploads for Next.js apps: the infrastructure every app shares, in one library.",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "author": "Marcel Bruckner",
   "type": "module",
   "exports": {
@@ -115,7 +115,8 @@
     "zod": "4.6.7"
   },
   "dependencies": {
-    "busboy": "1.6.0"
+    "busboy": "1.6.0",
+    "sesamcp": "https://github.com/Marceltov/sesamcp/releases/download/v0.2.0/sesamcp-0.2.0.tgz"
   },
   "allowScripts": {
     "better-sqlite3": false

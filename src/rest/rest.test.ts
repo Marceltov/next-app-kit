@@ -5,8 +5,8 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as z from "zod";
 import { defineTool } from "../mcp/index.js";
-import { personOf } from "../signin/person.js";
-import { cookieOf, oauthFor, signIn, startHarness, type Harness } from "../signin/testing.js";
+import { personOf } from "../signin/index.js";
+import { cookieOf, oauthFor, signIn, startHarness, type Harness } from "../harness/index.js";
 import { createApiToken, restCaller, type RestCaller } from "../tokens/index.js";
 import { checkOpsMirrorTools, etagMatches, fail, openApiDocument, restRoute, type Op, type RestSettings } from "./index.js";
 

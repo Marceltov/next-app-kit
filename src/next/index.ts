@@ -4,10 +4,10 @@
 // unless it threw, and then it is asked again at the next request. That also keeps /mcp's context one object, which mcpRoute needs (it
 // keeps one MCP handler per context object). This is the one part allowed to import Next.js; the handlers need nothing of it beyond
 // the standard Request and Response, so an app's tests call them as plain functions.
-import { mcpRoute, type McpContext } from "../mcp/route.js";
+import { mcpRoute, type McpContext } from "../mcp/index.js";
 import { restRoute, type OpenApiInfo, type Op } from "../rest/index.js";
-import { signInSettingsOf, type Auth, type SignInSettings } from "../signin/accounts.js";
-import { apiResourceMetadataRoute, authServerMetadataRoute, openIdConfigRoute } from "../signin/routes.js";
+import { signInSettingsOf, type Auth, type SignInSettings } from "../signin/index.js";
+import { apiResourceMetadataRoute, authServerMetadataRoute, openIdConfigRoute } from "../signin/index.js";
 import { restCaller } from "../tokens/index.js";
 
 /** What a handler serves, made when it is first needed: an app's own cached runtime, or the parts of it a route uses. */

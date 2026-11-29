@@ -38,6 +38,8 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped bumps; patch and mino
 - Migrations: the kit holds the runner (`migrate`); apps keep their list in `backend/db/migrations.ts` and run it with `migrate`.
 - No app domain: an app passes its env prefix, token prefix, tools, operations and `log`.
 
+- `src/signin`, `src/tokens`, `src/mcp`, `src/testing` and `src/cli.ts` only re-export [Sesamcp](https://github.com/Marceltov/sesamcp) (`typescript/` there): a change to sign-in, tokens, tools or the MCP endpoint is made in Sesamcp. `src/harness/` is the sign-in test server of this repository's own tests.
+
 ## Rules
 
 - Follows Marceltov/engineering-conventions; the rules here win where they differ.

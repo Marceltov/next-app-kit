@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import * as z from "zod";
 import { defineTool, type McpContext } from "../mcp/index.js";
 import type { Op } from "../rest/index.js";
-import { oauthFor, startHarness, type Harness } from "../signin/testing.js";
+import { oauthFor, startHarness, type Harness } from "../harness/index.js";
 import { signedInCookie } from "../testing/index.js";
 import { createApiToken } from "../tokens/index.js";
 import { authHandler, mcpHandler, restHandler, wellKnownHandlers, type RestApp } from "./index.js";
