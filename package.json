@@ -1,6 +1,6 @@
 {
   "name": "next-app-kit",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Sign-in, API tokens, the MCP endpoint and its OAuth, REST with OpenAPI, migrations and multipart uploads for Next.js apps: the infrastructure every app shares, in one library.",
   "license": "AGPL-3.0-only",
   "author": "Marcel Bruckner",
@@ -152,7 +152,7 @@
   },
   "dependencies": {
     "busboy": "1.6.0",
-    "sesamcp": "0.3.1"
+    "sesamcp": "0.3.2"
   },
   "allowScripts": {
     "better-sqlite3": false
