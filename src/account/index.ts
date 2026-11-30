@@ -25,7 +25,8 @@ export async function accountData(headers: Headers, auth: Auth): Promise<Account
   const { user } = session;
   const [passkeys, sessions, allowed, tokens] = await Promise.all([
     auth.api.listPasskeys({ headers }),
-    auth.api.listSessions({ headers }),
+    // Not auth.api.listSessions, which refuses a session older than a day: this page must open with any.
+    auth.$context.then((c) => c.internalAdapter.listSessions(user.id, { onlyActiveSessions: true })),
     connections(auth, user.id),
     listApiTokens(auth, user.id),
   ]);

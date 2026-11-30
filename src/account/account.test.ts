@@ -98,3 +98,46 @@ describe("the actions", () => {
     expect((await accountData(ada, auth))!.tokens).toEqual([]);
   });
 });
+
+// Most visits: a session lives for weeks, and Better Auth refuses some of its calls (SESSION_NOT_FRESH) once it is a day old.
+describe("with a session from days ago", () => {
+  async function aged() {
+    const all = await setup();
+    const ada = await all.as(ADA);
+    const { adapter } = await all.auth.$context;
+    const where = [{ field: "userId", value: await all.idOf(ada) }];
+    await adapter.updateMany({ model: "session", where, update: { createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) } });
+    return { ...all, ada };
+  }
+
+  it("shows the account", async () => {
+    const { auth, as, ada } = await aged();
+    // That it really is too old: else this tests nothing.
+    await expect(auth.api.listSessions({ headers: ada })).rejects.toThrow("not fresh");
+    expect(await accountData(ada, auth)).toMatchObject({ email: ADA, otherSessions: 0 });
+    await as(BOB);
+    await as(ADA);
+    expect((await accountData(ada, auth))!.otherSessions).toBe(1);
+  });
+
+  it("doesn't count a session that ended", async () => {
+    const { auth, as, ada, idOf } = await aged();
+    const { adapter } = await auth.$context;
+    const other = await as(ADA);
+    const session = (await auth.api.getSession({ headers: other }))!.session;
+    await adapter.updateMany({ model: "session", where: [{ field: "id", value: session.id }], update: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await idOf(ada)).toBeTruthy();
+    expect((await accountData(ada, auth))!.otherSessions).toBe(0);
+  });
+
+  it("makes and revokes tokens, and changes what Better Auth's own client changes", async () => {
+    const { auth, as, ada } = await aged();
+    expect(await createToken(ada, auth, input)).toHaveProperty("token");
+    expect(await revokeToken(ada, auth, (await accountData(ada, auth))!.tokens[0]!.id)).toEqual({ problem: null });
+    await auth.api.updateUser({ headers: ada, body: { name: "Ada L" } });
+    expect((await accountData(ada, auth))!.name).toBe("Ada L");
+    await as(ADA);
+    await auth.api.revokeOtherSessions({ headers: ada });
+    expect((await accountData(ada, auth))!.otherSessions).toBe(0);
+  });
+});
