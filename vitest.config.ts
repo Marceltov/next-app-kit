@@ -5,6 +5,6 @@ export default defineConfig({
     environment: "node",
     // Every test runs with DATA_DIR in a temporary directory of its own (conventions: code/tests-temp-dirs).
     setupFiles: ["./src/testing/setup.ts"],
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "ui/src/**/*.test.ts"],
   },
 });

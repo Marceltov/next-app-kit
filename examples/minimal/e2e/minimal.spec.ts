@@ -1,17 +1,36 @@
 // The kit in a real Next.js app: sign in through testSignInRoute, make an API token on the app's page, call the REST operation with it, and
 // find the metadata the 401s of /api/v1 and /mcp point to. The consent page (the kit's copy-in source) renders for the signed-in person and
 // sends anyone else to the sign-in page openAuth was given.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { en } from "next-app-kit-ui";
 
 const PERSON = "ada@example.com";
+
+// On a cold dev server a click can come before the page is hydrated, and is then lost: it is tried again until what it leads to shows.
+async function clicked<T>(page: Page, act: () => Promise<unknown>, shows: () => Promise<T>): Promise<T> {
+  let result!: T;
+  await expect(async () => {
+    await act();
+    result = await shows();
+  }).toPass({ timeout: 45_000 });
+  return result;
+}
 
 test("signs in through the test route and calls the REST operation with an API token", async ({ page, playwright, baseURL }) => {
   await page.goto(`/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/`);
   await expect(page).toHaveURL(`${baseURL}/`);
   await expect(page.getByText(`Signed in as ${PERSON}`)).toBeVisible();
 
-  await page.getByRole("button", { name: "Make an API token" }).click();
-  const token = (await page.getByTestId("token").textContent())!;
+  await page.goto("/account");
+  const token = await clicked(
+    page,
+    async () => {
+      await page.getByLabel(en.tokenName).fill("script");
+      await page.getByRole("button", { name: en.tokenCreate }).click({ timeout: 2000 });
+    },
+    async () => (await page.getByRole("status").locator("code").textContent({ timeout: 4000 }))!,
+  );
+  await expect(page.getByRole("button", { name: en.revokeOf("script") }).first()).toBeVisible();
   expect(token).toMatch(/^min_/);
 
   // A client of its own: no session cookie, only the token.
@@ -56,4 +75,111 @@ test("the consent page sends someone not signed in to the app's sign-in page, ca
   expect(r.status()).toBe(307);
   // openAuth's pages.signIn (backend/app.ts), not a page the consent page names itself.
   expect(r.headers().location).toBe(`/sign-in?${new URLSearchParams({ next: "/consent?client_id=unknown&scope=openid" })}`);
+});
+
+test("the account page changes the name and ends the other sign-ins", async ({ page, browser, baseURL }) => {
+  const signIn = `/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/account`;
+  const other = await browser.newContext({ baseURL });
+  const there = await other.newPage();
+  await there.goto(signIn);
+  await page.goto(signIn);
+  await clicked(
+    page,
+    async () => {
+      await page.getByLabel(en.name, { exact: true }).fill("Ada Example");
+      await page.getByRole("button", { name: en.nameSave }).click({ timeout: 2000 });
+    },
+    () => expect(page.getByText(en.saved)).toBeVisible({ timeout: 4000 }),
+  );
+  await page.reload();
+  await expect(page.getByLabel(en.name, { exact: true })).toHaveValue("Ada Example");
+  await clicked(
+    page,
+    async () => {
+      const button = page.getByRole("button", { name: en.signOutOthers });
+      if (await button.isVisible()) await button.click({ timeout: 2000 });
+    },
+    () => expect(page.getByText(en.sessionsOthers(0))).toBeVisible({ timeout: 4000 }),
+  );
+  await there.goto("/account");
+  await expect(there).toHaveURL(/\/sign-in\?next=/);
+  await other.close();
+});
+
+test("a passkey signs in, also during an MCP sign-in, and the account page ends that connection", async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const options = { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true } as const;
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { ...options, isUserVerified: true, automaticPresenceSimulation: true } });
+
+  await page.goto(`/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/account`);
+  const laptop = page.getByRole("button", { name: en.removeOf("Laptop") });
+  await clicked(
+    page,
+    async () => {
+      if (await laptop.isVisible()) return;
+      await page.getByLabel(en.passkeyName).fill("Laptop");
+      await page.getByRole("button", { name: en.passkeyAdd }).click({ timeout: 2000 });
+    },
+    () => expect(laptop).toBeVisible({ timeout: 4000 }),
+  );
+  await page.getByRole("button", { name: en.signOut, exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+
+  const withPasskey = (landed: RegExp) =>
+    clicked(
+      page,
+      async () => {
+        if (new URL(page.url()).pathname === "/sign-in") await page.getByRole("button", { name: en.withPasskey }).click({ timeout: 2000 });
+      },
+      () => expect(page).toHaveURL(landed, { timeout: 4000 }),
+    );
+  await withPasskey(/:\d+\/$/);
+
+  const redirect = "https://assistant.example.test/callback";
+  await page.route("https://assistant.example.test/**", (route) => route.fulfill({ body: "connected" }));
+  const made = await page.request.post("/api/auth/oauth2/register", {
+    headers: { origin: baseURL! },
+    data: {
+      client_name: "E2E assistant",
+      redirect_uris: [redirect],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+    },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { client_id } = (await made.json()) as { client_id: string };
+  await page.context().clearCookies();
+  const challenge = { code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256" };
+  const ask = { response_type: "code", client_id, redirect_uri: redirect, scope: "openid", state: "s", resource: `${baseURL}/mcp`, ...challenge };
+  await page.goto(`/api/auth/oauth2/authorize?${new URLSearchParams(ask)}`);
+  await withPasskey(/\/consent/);
+  const done = /^https:\/\/assistant\.example\.test\/callback\?.*code=/;
+  await clicked(
+    page,
+    async () => {
+      if (!done.test(page.url())) await page.getByRole("button", { name: "Allow" }).click({ timeout: 2000 });
+    },
+    () => expect(page).toHaveURL(done, { timeout: 4000 }),
+  );
+
+  await page.goto("/account");
+  const assistant = page.getByRole("button", { name: en.disconnectOf("E2E assistant") });
+  await clicked(
+    page,
+    async () => {
+      if (await assistant.isVisible()) await assistant.click({ timeout: 2000 });
+    },
+    () => expect(page.getByText(en.assistantsNone)).toBeVisible({ timeout: 4000 }),
+  );
+  await laptop.click();
+  await expect(page.getByText(en.passkeysNone)).toBeVisible();
+});
+
+test("the server renders the sign-in form and the cards, with the kit in serverExternalPackages", async ({ request }) => {
+  expect(await (await request.get("/sign-in")).text()).toContain(`>${en.withPasskey}</button>`);
+  const page = await request.get(`/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/account`);
+  expect(await page.text()).toContain(`>${en.tokenCreate}</button>`);
 });

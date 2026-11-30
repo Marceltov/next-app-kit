@@ -1,9 +1,9 @@
 import { headers } from "next/headers";
+import Link from "next/link";
 import { personOf } from "next-app-kit/signin";
 import { auth } from "@/backend/app";
-import { TokenForm } from "./TokenForm";
 
-// Who is signed in, and a way to make an API token for /api/v1 (shown once).
+// Who is signed in, and the way to their own page.
 export default async function Home() {
   const person = await personOf(await headers(), await auth());
   return (
@@ -12,7 +12,7 @@ export default async function Home() {
       {person ? (
         <>
           <p>Signed in as {person.email}</p>
-          <TokenForm />
+          <Link href="/account">Account</Link>
         </>
       ) : (
         <p>Not signed in.</p>

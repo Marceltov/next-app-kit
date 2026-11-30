@@ -1,0 +1,79 @@
+"use client";
+// How the cards look is the app's: it gives class names, and the cards bring none of their own. The language and the time zone come the
+// same way, once, around all of them. What a server component passes must be plain data; words of the app's own are functions, so they
+// are set in the app's "use client" file.
+import { createContext, useContext, type ReactNode } from "react";
+import { en, TEXTS, type AccountTexts } from "./texts.js";
+
+/** Class names by what they are for. `heading` is a page's h1, `row` a line of a list, `fields` a form's fields side by side, `stack` the sign-in form. */
+export type Look = Partial<
+  Record<
+    | "heading"
+    | "panel"
+    | "title"
+    | "intro"
+    | "list"
+    | "row"
+    | "detail"
+    | "fields"
+    | "label"
+    | "field"
+    | "button"
+    | "primary"
+    | "link"
+    | "note"
+    | "error"
+    | "token"
+    | "stack",
+    string
+  >
+>;
+
+export type LookProps = { lang: string; timeZone?: string; look?: Look; texts?: Partial<AccountTexts> };
+type Value = { t: AccountTexts; look: Look; stamp: (iso: string) => string };
+
+const Context = createContext<Value | null>(null);
+
+export function useAccount(): Value {
+  const value = useContext(Context);
+  if (!value) throw new Error("an account card needs <AccountLook> around it");
+  return value;
+}
+
+export function AccountLook({ lang, timeZone, look = {}, texts, children }: LookProps & { children: ReactNode }) {
+  // The zone is the app's, never the browser's: server and browser would render different times.
+  const format = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone ?? "UTC" });
+  const value = { t: { ...(TEXTS[lang] ?? en), ...texts }, look, stamp: (iso: string) => format.format(new Date(iso)) };
+  return <Context value={value}>{children}</Context>;
+}
+
+/** One card: its heading, what it is for, what it holds, and what went wrong. */
+export function Card({ id, title, intro, error, children }: { id: string; title: string; intro?: string; error?: string | null; children: ReactNode }) {
+  const { look } = useAccount();
+  return (
+    <section aria-labelledby={id} className={look.panel}>
+      <h2 id={id} className={look.title}>
+        {title}
+      </h2>
+      {intro ? <p className={look.intro}>{intro}</p> : null}
+      {children}
+      {error ? (
+        <p role="alert" className={look.error}>
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+export function Row({ name, detail, children }: { name: string; detail?: string; children: ReactNode }) {
+  const { look } = useAccount();
+  return (
+    <li className={look.row}>
+      <span>
+        <b>{name}</b> {detail ? <span className={look.detail}>{detail}</span> : null}
+      </span>
+      {children}
+    </li>
+  );
+}

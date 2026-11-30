@@ -1,6 +1,7 @@
 // The example app's runtime: sign-in, its one tool and the REST operation that mirrors it, opened once, at the first request that needs it.
 // Everything an app on the kit has to write is here; the route files under app/ are one line each.
 import { join } from "node:path";
+import { mailTexts } from "next-app-kit/account";
 import { defineTool, type McpContext } from "next-app-kit/mcp";
 import type { RestApp } from "next-app-kit/next";
 import type { Op } from "next-app-kit/rest";
@@ -45,7 +46,7 @@ async function open(): Promise<App> {
   const auth = await openAuth(signIn, {
     apiTokenPrefix: "min_",
     pages: { signIn: SIGN_IN_PAGE },
-    texts: { en: { subject: (code) => `${code} is your sign-in code`, body: (code, link) => `Your code is ${code}${link ? `, or open ${link}` : ""}.` } },
+    texts: mailTexts("Minimal"),
   });
   return {
     auth,

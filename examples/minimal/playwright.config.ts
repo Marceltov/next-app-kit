@@ -28,6 +28,7 @@ export default defineConfig({
       PUBLIC_URL: `http://localhost:${PORT}`,
       PORT: String(PORT),
       MINIMAL_E2E: "1",
+      MINIMAL_EXTERNAL: "1",
       MINIMAL_SECRET: "e2e-secret-".padEnd(48, "x"),
       MINIMAL_ALLOWED_EMAILS: "ada@example.com",
       // Sign-in by email is on, so the instance has a way in; the tests never send a mail.

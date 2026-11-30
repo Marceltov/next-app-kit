@@ -12,6 +12,8 @@ One entry point per part; only `next-app-kit/next` imports Next.js.
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `next-app-kit/signin`     | Better Auth in its own `auth.sqlite`: the allowlist, a code or link by email, passkeys, OIDC providers, the OAuth server for MCP clients and scripts (`signInFromEnv`, `openAuth`, `personOf`, `stillAllowed`, `signInMethods`, `refusedSignIn`) |
 | `next-app-kit/tokens`     | API tokens, hashed, scoped `read` or `read+write`, 90 days by default and at most 365 (`createApiToken`, `listApiTokens`, `revokeApiToken`, `restCaller`)                                                                                        |
+| `next-app-kit/account`    | What a person's own page shows, in one call, and what its cards do (`accountData`, `createToken`, `revokeToken`, `endConnection`); the sign-in and consent pages' logic and the sign-in mail (`signInView`, `consentView`, `mailTexts`)          |
+| `next-app-kit-ui`         | A package of its own: the account page's cards and the sign-in form, React client components in the app's look (`AccountLook`, `Profile`, `Passkeys`, `Sessions`, `Assistants`, `Tokens`, `SignInPage`, `ConsentPage`, `authClient`)             |
 | `next-app-kit/mcp`        | The MCP endpoint (Streamable HTTP, POST only): origin and token checks, tools whose results carry `guidance: string[]`, connected clients (`defineTool`, `refuse`, `mcpRoute`, `connections`, `revokeConnection`)                                |
 | `next-app-kit/rest`       | The REST route table under `/api/v1` and its OpenAPI document; every operation mirrors a tool or names why not (`Op`, `fail`, `restRoute`, `openApiDocument`, `checkOpsMirrorTools`)                                                             |
 | `next-app-kit/multipart`  | Multipart uploads into a temporary folder, each file field by its own rule, every problem listed (`readMultipart`, `MultipartError`)                                                                                                             |
@@ -56,7 +58,7 @@ An app passes its prefix (`UPLOAD`, `NOTICEBOX`, …) and the kit reads only `<P
 1. `backend/app.ts`: the runtime. `signInFromEnv` with the app's prefix, `openAuth` with the API token prefix and the sign-in mail's texts (`texts`, one set per language; [The sign-in mail's language](#the-sign-in-mails-language)), the tools (`defineTool`) and the operations that mirror them (`Op`), the `log` function (pino in an app), all opened once at the first request. The MCP context (`McpContext`) and the REST app (`RestApp`) both take `log`: a tool that throws is logged as `mcp <tool>: <message>` and its client gets only `internal error` (a `refuse(…)` is no error: its message reaches the client and nothing is logged).
    An app that keeps its runtime on `globalThis` (so Next's dev server, which reloads modules, opens the database once) and opens it from more than one bundle (an `instrumentation.ts` as well as the routes) lists the kit in `next.config.ts`'s `serverExternalPackages`: the kit knows an `Auth` that `openAuth` made by a module-level map, and a copy of the kit bundled into each route would not know an `Auth` another copy made (`this Auth was not made by openAuth`).
 2. The route files in [Route files](#route-files), one line each.
-3. The sign-in page ([The sign-in page](#the-sign-in-page)), the consent page and the auth client ([The consent page](#the-consent-page)), in the app's own words and styles. The sign-in page and the token page are the app's: the example shows who is signed in and makes a token (`app/page.tsx`, `TokenForm.tsx`, `actions.ts`) but has no sign-in page (it names one, `/sign-in`, as `pages.signIn`); `signInMethods` says what one offers.
+3. The sign-in page ([The sign-in page](#the-sign-in-page)), the consent page ([The consent page](#the-consent-page)) and the account page, each in the app's frame. What they show comes from `next-app-kit-ui` ([The account page](#the-account-page)).
 4. The test sign-in route and the Playwright setup (`app/api/test/sign-in/route.ts`, `playwright.config.ts`, `scripts/absent-in-production.ts`).
 5. The app's own migrations in `backend/db/migrations.ts` ([Migrations](#migrations)).
 
@@ -81,7 +83,6 @@ Dependabot groups the peers into one pull request. If it bumps the `devDependenc
 
 - A tool's result is its structured content and nothing else: it can't carry extra content blocks (an image, a resource) yet. noticebox's `get_file` needs that before noticebox can adopt the kit.
 - `callTool` lives in `next-app-kit/testing`, not `next-app-kit/mcp`: it runs a tool without a token, so only tests use it.
-- The kit ships no UI: the sign-in page, the token page and the consent page are the app's.
 
 ## Migrations
 
@@ -103,17 +104,33 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 
 ## The sign-in page
 
-The kit ships no UI; the sign-in page is the app's, at the path it gives `openAuth` as `pages.signIn` (default `/login`; the consent page is `pages.consent`, default `/consent`). The kit and Better Auth send people there and expect it to keep this contract:
+`signInView` (`next-app-kit/account`) and `<SignInPage>` (`next-app-kit-ui`) are the page and keep the contract below; the frame around them is the app's ([The account page](#the-account-page)), at the path it gives `openAuth` as `pages.signIn` (default `/login`; the consent page is `pages.consent`, default `/consent`). The kit and Better Auth send people there and expect it to keep this contract:
 
 - **It carries `?next=`.** Whoever sends someone to the sign-in page names where they were going as `?next=<path>`: the app's own pages, the consent page when nobody is signed in, a failed sign-in link (`<signIn>?next=…&error=…`). The page passes `safeNext(next)` (a path of this app, `/` otherwise) as each method's `callbackURL`, and the sign-in link in the mail opens the `next` of the page it was asked from (read off the `Referer`), so the page is served at the URL that carries it. During an MCP client's or a script's OAuth sign-in, Better Auth sends the browser here with its signed query instead; the auth client carries it along (below) and the sign-in's answer names where to go next (the consent page).
 - **What it offers** is `signInMethods(signIn)`: `email` (a code by mail, in the browser also a link: `authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" })`, then `authClient.signIn.emailOtp({ email, otp })`), `passkey` (`authClient.signIn.passkey()`) and a button per provider (`authClient.signIn.social({ provider: id, … })`, the built-in GitHub, Google and Apple and the OIDC ones from `<PREFIX>_OIDC_<NAME>_*` alike).
 - **Each provider's `errorCallbackURL` carries `provider=<id>`** (and `next`): `${signInPage}?provider=${id}&next=${encodeURIComponent(next)}`. A provider's refusal comes back to it as `?error=`, and `refusedSignIn(query, signIn)` turns the query into what the page may show: `{ provider, code }` with the provider's label (only a provider of this instance) and an OAuth-shaped code (`unknown_error` otherwise); `error_description` is never shown. The kit has already logged the refusal with the provider's name.
 - **A code that could not be mailed is an error, not "sent".** `sendVerificationOtp` answers 502 with `code: "MAIL_NOT_SENT"` (`MAIL_NOT_SENT` from `next-app-kit/signin`) when the mail server refused or could not be reached, and 400 `EMAIL_SIGN_IN_OFF` on an instance that mails nothing; the page shows its own words for it instead of asking for the code. An address not on the allowlist gets the answer a listed one would get at that moment (nothing is mailed to it): "sent" while mail goes out, and `MAIL_NOT_SENT` from a failed send until the next one succeeds, so the answer never tells who may sign in. The kit logs each failure once, at error level, without the address.
-- **The auth client has these plugins:** `emailOTPClient()` (`better-auth/client/plugins`), `passkeyClient()` (`@better-auth/passkey/client`) and `oauthProviderClient()` (`@better-auth/oauth-provider/client`). The last carries an MCP client's signed query along with every request from the page, which is how the kit tells an MCP or script sign-in apart: without it, such a sign-in mails a link as well as the code, and the authorize step does not continue after it. OIDC providers need no client plugin of their own in Better Auth 1.7 (there is no `genericOAuthClient`): `signIn.social` takes their ids. [`app/auth-client.ts`](examples/minimal/app/auth-client.ts) is the copy-in source.
+- **The auth client has these plugins:** `emailOTPClient()` (`better-auth/client/plugins`), `passkeyClient()` (`@better-auth/passkey/client`) and `oauthProviderClient()` (`@better-auth/oauth-provider/client`). The last carries an MCP client's signed query along with every request from the page, which is how the kit tells an MCP or script sign-in apart: without it, such a sign-in mails a link as well as the code, and the authorize step does not continue after it. OIDC providers need no client plugin of their own in Better Auth 1.7 (there is no `genericOAuthClient`): `signIn.social` takes their ids. `authClient` from `next-app-kit-ui` is that client.
+
+## The account page
+
+Install `next-app-kit-ui` from the same release as the kit, at the same version:
+
+```sh
+npm install https://github.com/Marceltov/next-app-kit/releases/download/v0.5.0/next-app-kit-ui-0.5.0.tgz
+```
+
+Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone look texts>`:
+
+- `look` gives class names by what they are for (`panel`, `title`, `field`, `button`, …); the cards bring none.
+- `lang` is `de` or `en`. `texts` puts an app's own words over any of them; functions can't cross from a server component, so an app that uses it wraps `AccountLook` in a "use client" file.
+- `actions` are four server actions of the app: `createToken`, `revokeToken`, `endConnection`, each one call into `next-app-kit/account` followed by `revalidatePath`, and `refresh`, which only revalidates.
+
+[`app/account`](examples/minimal/app/account) and [`app/sign-in`](examples/minimal/app/sign-in) are the whole of it.
 
 ## The sign-in mail's language
 
-The sign-in mail is written in one of the languages of `openAuth`'s `texts` (the first is the fallback). By default the kit picks it from the `Accept-Language` of the request that asked for the code (`mailLanguage`). An app with a language switch passes its own pick as `languageOf(headers)`, the same function its pages use, so the mail speaks the language the sign-in page did:
+`mailTexts(appName)` (`next-app-kit/account`) is the mail in English and German; an app may pass its own. The sign-in mail is written in one of the languages of `openAuth`'s `texts` (the first is the fallback). By default the kit picks it from the `Accept-Language` of the request that asked for the code (`mailLanguage`). An app with a language switch passes its own pick as `languageOf(headers)`, the same function its pages use, so the mail speaks the language the sign-in page did:
 
 ```ts
 const auth = await openAuth(signIn, { apiTokenPrefix: "upl_", texts: { en, de }, pages: { signIn: "/signin" }, languageOf: languageFrom });
@@ -123,7 +140,7 @@ const auth = await openAuth(signIn, { apiTokenPrefix: "upl_", texts: { en, de },
 
 ## The consent page
 
-The kit ships no UI. During an MCP client's or a script's OAuth sign-in, Better Auth sends the signed-in person to `/consent` (openAuth's `pages.consent`); someone not signed in who opens it is sent to the sign-in page openAuth was given, with the consent page and its query as `?next=`. Copy [`examples/minimal/app/consent/`](examples/minimal/app/consent/) (the page and its `ConsentForm`) and [`app/auth-client.ts`](examples/minimal/app/auth-client.ts) into the app and give them its own words and styles. The page uses `personOf` and `clientNameFor` from `next-app-kit/signin`; the form answers with `authClient.oauth2.consent({ accept })`.
+Better Auth sends the signed-in person to `pages.consent` (default `/consent`) with the client in a signed query. `consentView(headers, query, { auth, signInPage })` answers where the request goes instead (nobody signed in) or what `<ConsentPage>` shows; [`app/consent/page.tsx`](examples/minimal/app/consent/page.tsx) is the whole page. The dev user can't consent.
 
 ## MCP tools and connections
 

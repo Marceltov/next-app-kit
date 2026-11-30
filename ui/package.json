@@ -1,0 +1,32 @@
+{
+  "name": "next-app-kit-ui",
+  "version": "0.5.0",
+  "description": "The account page's cards and the sign-in form for apps on next-app-kit: React client components without a style of their own.",
+  "license": "AGPL-3.0-only",
+  "author": "Marcel Bruckner",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "peerDependencies": {
+    "@better-auth/oauth-provider": "1.7.23",
+    "@better-auth/passkey": "1.7.23",
+    "better-auth": "1.7.23",
+    "next-app-kit": "0.5.0",
+    "react": "19.3.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Marceltov/next-app-kit.git",
+    "directory": "ui"
+  }
+}

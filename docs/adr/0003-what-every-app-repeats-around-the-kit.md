@@ -14,4 +14,4 @@ These become `database`, `outcome`, `mail`, `openapi`, `entrypoint` and `image`,
 
 ## Not moved
 
-UI components (ADR 1: the kit ships no UI), the proxy's language rewrite (each app's differs) and settings.
+UI components (ADR 1: the kit ships no UI; since moved, ADR 0004), the proxy's language rewrite (each app's differs) and settings.

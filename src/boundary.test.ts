@@ -13,6 +13,10 @@ describe("the Next.js boundary", () => {
     expect(await errors("src/signin/route.ts")).toContain("no-restricted-imports");
   });
 
+  it("refuses one in the cards", async () => {
+    expect(await errors("ui/src/cards.tsx")).toContain("no-restricted-imports");
+  });
+
   it("allows it in src/next/", async () => {
     expect(await errors("src/next/route.ts")).not.toContain("no-restricted-imports");
   });
