@@ -1,11 +1,11 @@
 // next-app-kit/files, moved from noticebox with its cases: files kept in chunks in the app's database and removed with their owner (or all
 // but the fields an app keeps), and a stored file served as a download unless it is a common photo, with a signed link that runs out.
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import BetterSqlite3 from "better-sqlite3";
 import { describe, expect, test } from "vitest";
 import { readMultipart } from "../multipart/index.js";
-import { CHUNK_BYTES, FILES_SCHEMA, FileStore, fileResponse, fileRoute, signedFileUrl, signedFor } from "./index.js";
+import { CHUNK_BYTES, FILES_SCHEMA, FileStore, contentDisposition, diskResponse, fileResponse, fileRoute, signedFileUrl, signedFor } from "./index.js";
 
 const tmp = () => mkdtempSync(join(process.env.DATA_DIR!, "files-"));
 const file = (name: string, bytes: number, type = "application/octet-stream") => new File([new Uint8Array(bytes).fill(7)], name, { type });
@@ -126,4 +126,67 @@ describe("serving", () => {
     expect(dl.headers.get("content-disposition")).toMatch(/^attachment;/);
     expect((await get("https://app.test/files/nope", "nope", { cookie: "s=1" })).status).toBe(404);
   });
+});
+
+describe("a file on disk", () => {
+  const onDisk = (bytes = "bytes") => {
+    const path = join(tmp(), "f");
+    writeFileSync(path, bytes);
+    return path;
+  };
+
+  test("is a download with the safe headers, and null when it is gone", async () => {
+    const r = (await diskResponse({ path: onDisk(), type: "image/svg+xml", name: "a.svg" }, { inline: true }))!;
+    expect(await r.text()).toBe("bytes");
+    expect(Object.fromEntries(r.headers)).toMatchObject({
+      "content-type": "application/octet-stream",
+      "content-length": "5",
+      "content-disposition": "attachment; filename=\"a.svg\"; filename*=UTF-8''a.svg",
+      "cache-control": "private, no-store",
+      "content-security-policy": "default-src 'none'; sandbox",
+      "x-content-type-options": "nosniff",
+    });
+    expect(await diskResponse({ path: join(tmp(), "none"), type: "image/png" })).toBeNull();
+  });
+
+  test("is shown only in a type the app names, with its own type, cache and policy", async () => {
+    const o = { inline: true, show: new Set(["application/pdf"]), cache: "private, max-age=60", csp: "default-src 'none'", downloadType: "model/3mf" };
+    const pdf = (await diskResponse({ path: onDisk(), type: "application/pdf" }, o))!;
+    expect(Object.fromEntries(pdf.headers)).toMatchObject({
+      "content-type": "application/pdf",
+      "content-disposition": "inline",
+      "cache-control": "private, max-age=60",
+      "content-security-policy": "default-src 'none'",
+    });
+    const html = (await diskResponse({ path: onDisk(), type: "text/html" }, o))!;
+    expect(html.headers.get("content-type")).toBe("model/3mf");
+    expect(html.headers.get("content-disposition")).toBe("attachment");
+  });
+
+  test("goes through fileRoute's own checks: the signature first, then the lookup", async () => {
+    const signer = { secret: "s", purpose: "p", now: () => new Date() };
+    const path = onDisk();
+    const asked: string[] = [];
+    const route = (url: string, allow = false) =>
+      fileRoute(new Request(url), "a", {
+        signer,
+        allow: () => allow,
+        store: (id) => {
+          asked.push(id);
+          return diskResponse({ path, type: "x/y", name: "a" });
+        },
+      });
+    const url = "http://test.invalid/a";
+    expect((await route(url)).status).toBe(401);
+    expect((await route(`${url}?exp=1&sig=x`, true)).status).toBe(403);
+    expect(asked).toEqual([]);
+    expect((await route(signedFileUrl(signer, url, "a", 1).url)).status).toBe(200);
+    expect((await route(url, true)).status).toBe(200);
+  });
+});
+
+test("a name with a lone surrogate, quotes or RFC 8187's reserved characters is a valid header", () => {
+  expect(contentDisposition("attachment", "Vase (1)*'ü\ud800\".3mf")).toBe(
+    "attachment; filename=\"Vase (1)*'___.3mf\"; filename*=UTF-8''Vase%20%281%29%2A%27%C3%BC%EF%BF%BD%22.3mf",
+  );
 });

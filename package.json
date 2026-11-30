@@ -1,6 +1,6 @@
 {
   "name": "next-app-kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Sign-in, API tokens, the MCP endpoint and its OAuth, REST with OpenAPI, migrations and multipart uploads for Next.js apps: the infrastructure every app shares, in one library.",
   "license": "AGPL-3.0-only",
   "author": "Marcel Bruckner",
@@ -45,6 +45,30 @@
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
+    },
+    "./database": {
+      "types": "./dist/database/index.d.ts",
+      "default": "./dist/database/index.js"
+    },
+    "./outcome": {
+      "types": "./dist/outcome/index.d.ts",
+      "default": "./dist/outcome/index.js"
+    },
+    "./mail": {
+      "types": "./dist/mail/index.d.ts",
+      "default": "./dist/mail/index.js"
+    },
+    "./openapi": {
+      "types": "./dist/openapi/index.d.ts",
+      "default": "./dist/openapi/index.js"
+    },
+    "./entrypoint": {
+      "types": "./dist/entrypoint/index.d.ts",
+      "default": "./dist/entrypoint/index.js"
+    },
+    "./image": {
+      "types": "./dist/image/index.d.ts",
+      "default": "./dist/image/index.js"
     }
   },
   "bin": {

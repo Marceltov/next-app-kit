@@ -4,31 +4,17 @@
 // unless it threw, and then it is asked again at the next request. That also keeps /mcp's context one object, which mcpRoute needs (it
 // keeps one MCP handler per context object). This is the one part allowed to import Next.js; the handlers need nothing of it beyond
 // the standard Request and Response, so an app's tests call them as plain functions.
+import { once } from "../once.js";
 import { mcpRoute, type McpContext } from "../mcp/index.js";
 import { restRoute, type OpenApiInfo, type Op } from "../rest/index.js";
 import { signInSettingsOf, type Auth, type SignInSettings } from "../signin/index.js";
-import { apiResourceMetadataRoute, authServerMetadataRoute, openIdConfigRoute } from "../signin/index.js";
+import { apiResourceMetadataRoute, authServerMetadataRoute, openIdConfigRoute, safeNext, type Person } from "../signin/index.js";
 import { restCaller } from "../tokens/index.js";
 
 /** What a handler serves, made when it is first needed: an app's own cached runtime, or the parts of it a route uses. */
 export type Getter<T> = () => T | Promise<T>;
 
 export type Handler = (req: Request) => Promise<Response>;
-
-/** The getter's answer, asked for once; a failure is not kept, so a request after a bad start tries again. */
-function once<T>(get: Getter<T>): () => Promise<T> {
-  let kept: Promise<T> | null = null;
-  return () => {
-    if (!kept) {
-      const p = (async () => get())();
-      kept = p;
-      p.catch(() => {
-        if (kept === p) kept = null;
-      });
-    }
-    return kept;
-  };
-}
 
 /** app/api/auth/[...all]/route.ts: Better Auth (sign-in, sessions, passkeys, the OAuth server's authorize, token, register and jwks). */
 export function authHandler(getAuth: Getter<Auth>): { GET: Handler; POST: Handler } {
@@ -79,4 +65,68 @@ export function restHandler<Ctx>(getApp: Getter<RestApp<Ctx>>): Record<"GET" | "
     return restRoute(req, a.ops, a.ctx, caller, { base: a.signIn.baseUrl, log: a.log, openApi: a.openApi });
   };
   return { GET: handle, POST: handle, PUT: handle, PATCH: handle, DELETE: handle };
+}
+
+/** app/health/route.ts: what Docker's health check waits for. It says only whether the app answers and its database does. */
+export function healthHandler(answers: () => boolean | Promise<boolean>): { GET: () => Promise<Response> } {
+  return {
+    GET: async () => {
+      let up: boolean;
+      try {
+        up = await answers();
+      } catch {
+        up = false;
+      }
+      return Response.json({ status: up ? "ok" : "unavailable" }, { status: up ? 200 : 503, headers: { "cache-control": "no-store" } });
+    },
+  };
+}
+
+const YEAR = 365 * 24 * 60 * 60;
+
+/**
+ * A header switch (language, theme): a plain form that posts `field` goes back where it came from (its Referer, a path of this app only),
+ * with the choice in a year-long cookie only the server reads. A value that isn't a choice is refused.
+ */
+export function switchHandler(o: { field: string; cookie: string; allowed: (value: string) => boolean }): { POST: Handler } {
+  return {
+    POST: async (req) => {
+      const value = (await req.formData()).get(o.field);
+      if (typeof value !== "string" || !o.allowed(value)) return Response.json({ error: `unknown ${o.field}` }, { status: 400 });
+      let back = "/";
+      try {
+        const url = new URL(req.headers.get("referer") ?? "");
+        back = safeNext(url.pathname + url.search);
+      } catch {
+        // no Referer, or not a URL: back to the start page
+      }
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: back,
+          "set-cookie": `${o.cookie}=${encodeURIComponent(value)}; Path=/; Max-Age=${YEAR}; SameSite=Lax; HttpOnly`,
+          "cache-control": "no-store",
+        },
+      });
+    },
+  };
+}
+
+/** What pagePerson needs of the app: who a request is from, its sign-in page, and Next's own `headers` and `redirect` (the app's copy of Next). */
+export type PagePerson = {
+  person: (h: Headers) => Promise<Person | null>;
+  signInPage: string;
+  headers: () => Promise<Headers>;
+  redirect: (url: string) => never;
+};
+
+/** Who a page's or a server action's request is from. */
+export function pagePerson(o: PagePerson): { requirePerson: (path: string) => Promise<Person>; actionPerson: () => Promise<Person | null> } {
+  const actionPerson = async () => o.person(await o.headers());
+  return {
+    /** For a server action, which a plain POST reaches: each checks it itself. */
+    actionPerson,
+    /** For a page: the person, or a redirect to the sign-in page that comes back to `path` (as the browser sees it, no language in it). */
+    requirePerson: async (path) => (await actionPerson()) ?? o.redirect(`${o.signInPage}?${new URLSearchParams({ next: path })}`),
+  };
 }

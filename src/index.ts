@@ -2,3 +2,4 @@
 // point (next-app-kit/signin, next-app-kit/tokens, …) and arrives with the task that moves it here from noticebox; this root entry holds
 // what they share.
 export {};
+export { once } from "./once.js";
