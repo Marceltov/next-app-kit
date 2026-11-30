@@ -3,4 +3,16 @@
 // next-app-kit/multipart); fileResponse serves one safely and fileRoute is the download route around it (a download unless it is a common photo format, never sniffed, sandboxed), and
 // signedFileUrl hands it out for a few minutes without signing in.
 export { FileStore, FILES_SCHEMA, CHUNK_BYTES, type FilesConnection, type NewFile, type StoredFile } from "./store.js";
-export { fileResponse, fileRoute, isPicture, PICTURE_TYPES, signedFileUrl, signedFor, type FileRouteOptions, type LinkSigner } from "./serve.js";
+export {
+  contentDisposition,
+  diskResponse,
+  fileResponse,
+  fileRoute,
+  isPicture,
+  PICTURE_TYPES,
+  signedFileUrl,
+  signedFor,
+  type FileRouteOptions,
+  type LinkSigner,
+  type ServeOptions,
+} from "./serve.js";

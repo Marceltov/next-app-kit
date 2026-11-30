@@ -7,7 +7,7 @@ import type { Op } from "../rest/index.js";
 import { oauthFor, startHarness, type Harness } from "../harness/index.js";
 import { signedInCookie } from "../testing/index.js";
 import { createApiToken } from "../tokens/index.js";
-import { authHandler, mcpHandler, restHandler, wellKnownHandlers, type RestApp } from "./index.js";
+import { authHandler, mcpHandler, restHandler, wellKnownHandlers, type RestApp, healthHandler, pagePerson, switchHandler } from "./index.js";
 
 const greet = defineTool({
   name: "greet",
@@ -148,4 +148,40 @@ test("a getter that fails is asked again at the next request", async () => {
   });
   await expect(GET(new Request(`${h.base}/api/auth/ok`))).rejects.toThrow("not yet");
   expect((await GET(new Request(`${h.base}/api/auth/ok`))).status).toBe(200);
+});
+
+test("health says 200 while the database answers, else 503, also when asking throws", async () => {
+  expect((await healthHandler(() => true).GET()).status).toBe(200);
+  expect((await healthHandler(() => false).GET()).status).toBe(503);
+  const r = await healthHandler(() => {
+    throw new Error("x");
+  }).GET();
+  expect([r.status, await r.json()]).toEqual([503, { status: "unavailable" }]);
+});
+
+test("a switch keeps the choice in a cookie and goes back within the app only", async () => {
+  const { POST } = switchHandler({ field: "lang", cookie: "app_lang", allowed: (v) => v === "de" });
+  const post = (lang: string, referer?: string) =>
+    POST(new Request("http://app.invalid/api/language", { method: "POST", body: new URLSearchParams({ lang }), headers: referer ? { referer } : {} }));
+  const r = await post("de", "http://app.invalid/models/1?tab=a");
+  expect([r.status, r.headers.get("location")]).toEqual([303, "/models/1?tab=a"]);
+  expect(r.headers.get("set-cookie")).toBe("app_lang=de; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly");
+  expect((await post("de")).headers.get("location")).toBe("/");
+  expect((await post("de", "http://evil.invalid//other.invalid/x")).headers.get("location")).toBe("/");
+  expect((await post("xx")).status).toBe(400);
+});
+
+test("a page without a person goes to the sign-in page and back to its path; an action gets null", async () => {
+  const ask = (person: unknown) =>
+    pagePerson({
+      person: async () => person as never,
+      signInPage: "/signin",
+      headers: async () => new Headers(),
+      redirect: (url) => {
+        throw new Error(url);
+      },
+    });
+  await expect(ask(null).requirePerson("/models/1?tab=a")).rejects.toThrow("/signin?next=%2Fmodels%2F1%3Ftab%3Da");
+  expect(await ask(null).actionPerson()).toBeNull();
+  expect(await ask({ id: "p" }).requirePerson("/")).toEqual({ id: "p" });
 });
