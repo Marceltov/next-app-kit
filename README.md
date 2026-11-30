@@ -117,7 +117,7 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 Install `next-app-kit-ui` from the same release as the kit, at the same version:
 
 ```sh
-npm install https://github.com/Marceltov/next-app-kit/releases/download/v0.5.0/next-app-kit-ui-0.5.0.tgz
+npm install https://github.com/Marceltov/next-app-kit/releases/download/v0.5.1/next-app-kit-ui-0.5.1.tgz
 ```
 
 Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone look texts>`:
