@@ -34,8 +34,12 @@ One entry point per part; only `next-app-kit/next` imports Next.js.
 Not on npm. Each [release](https://github.com/Marceltov/next-app-kit/releases) carries the package as `npm pack` makes it (`dist/` included; GitHub's archive of a tag has no `dist/`). Install it by its URL, with the peers at the versions the kit's `package.json` names; no git or SSH key is needed in CI, and the lockfile pins its hash:
 
 ```sh
-npm install https://github.com/Marceltov/next-app-kit/releases/download/v0.1.4/next-app-kit-0.1.4.tgz
+VERSION=X.Y.Z # the newest release
+BASE=https://github.com/Marceltov/next-app-kit/releases/download/v$VERSION
+npm install --save-exact $BASE/next-app-kit-$VERSION.tgz $BASE/next-app-kit-ui-$VERSION.tgz
 ```
+
+Both are always at the same version: `next-app-kit` is the server part, `next-app-kit-ui` the pages' components ([The account page](#the-account-page)).
 
 ## Settings
 
@@ -62,6 +66,45 @@ An app passes its prefix (`UPLOAD`, `NOTICEBOX`, …) and the kit reads only `<P
 3. The sign-in page ([The sign-in page](#the-sign-in-page)), the consent page ([The consent page](#the-consent-page)) and the account page, each in the app's frame. What they show comes from `next-app-kit-ui` ([The account page](#the-account-page)).
 4. The test sign-in route and the Playwright setup (`app/api/test/sign-in/route.ts`, `playwright.config.ts`, `scripts/absent-in-production.ts`).
 5. The app's own migrations in `backend/db/migrations.ts` ([Migrations](#migrations)).
+
+## Moving an app onto the kit
+
+For an app that has sign-in, tokens, MCP or pages of its own. Each step works by itself and can be its own pull request; only the fourth changes stored data.
+
+1. **Install** both packages and the peers at the kit's versions; call `checkPeers()` in a unit test. No `legacy-peer-deps`.
+2. **`next.config.ts`:** `serverExternalPackages: SERVER_EXTERNAL` if the runtime is opened from more than one bundle, and `outputFileTracingIncludes: { "*": IMAGE_FILES }` for a standalone image (both from `next-app-kit/image`). `next-app-kit-ui` is in neither.
+3. **Settings:** the kit reads `<PREFIX>_*` ([Settings](#settings)). Rename the app's own variables to these, in `.env.example` and on the server, in the same deploy.
+4. **Data:** `auth.sqlite` is the kit's. If the app already used Better Auth with the same secret and cookie, people and sessions stay; keep a fixture of the old file in a test that opens it and finds the person and their session. API tokens of the app's own making are not carried over: make them again. The app's tables move to `migrate` with a baseline equal to what its old migrations ended at.
+5. **Route files:** one line each ([Route files](#route-files)); delete the app's handlers.
+6. **Look:** one file with a `Look` object: class names by what they are for. With Tailwind the classes must stand there in full, in a file Tailwind scans; it doesn't scan the kit.
+
+   ```ts
+   import type { Look } from "next-app-kit-ui";
+   export const ACCOUNT_LOOK: Look = {
+     panel: "card p-5",
+     title: "text-lg font-semibold",
+     field: "input",
+     button: "btn",
+     primary: "btn btn-primary",
+     error: "text-red-700",
+   };
+   ```
+
+7. **Pages:** the sign-in, consent and account page as in `examples/minimal`, inside the app's frame; delete the app's forms, auth client, mail texts and words. An app's own cards stand beside the kit's and may use `Card`.
+8. **Tests:** delete those of what moved, the kit has them. Keep the settings, the tools behind a real token, and one run through every signed-in page **with a session older than a day**:
+
+   ```ts
+   const cookie = await signedInCookie(auth, "ada@example.com");
+   const { adapter } = await auth.$context;
+   const user = (await auth.api.getSession({ headers: new Headers({ cookie }) }))!.user;
+   const update = { createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) };
+   await adapter.updateMany({ model: "session", where: [{ field: "userId", value: user.id }], update });
+   // The page that asks accountData opens, although Better Auth refuses some calls now (SESSION_NOT_FRESH).
+   ```
+
+9. **Deploy:** back up both databases, rehearse on a copy of them with the new image and no network, open the pages signed in there, then deploy ([Deploying with Docker Compose](https://engineering-conventions.marceltov.de/repo-setup/deployment/)).
+
+What the app needs and the kit doesn't have becomes an issue or a pull request here, not a patch in the app.
 
 ## Peers move together
 
@@ -115,13 +158,7 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 
 ## The account page
 
-Install `next-app-kit-ui` from the same release as the kit, at the same version:
-
-```sh
-npm install https://github.com/Marceltov/next-app-kit/releases/download/v0.6.0/next-app-kit-ui-0.6.0.tgz
-```
-
-Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone look texts>`:
+`next-app-kit-ui` is installed beside the kit ([Install](#install)). Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone look texts>`:
 
 - `look` gives class names by what they are for (`panel`, `title`, `field`, `button`, …); the cards bring none.
 - `lang` is `de` or `en`. `texts` puts an app's own words over any of them; functions can't cross from a server component, so an app that uses it wraps `AccountLook` in a "use client" file.
