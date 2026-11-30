@@ -220,3 +220,40 @@ test("tabs move by arrow, wrap around, and stay open after a reload", async ({ p
   await page.reload();
   await expect(page.getByText("Second")).toBeVisible();
 });
+
+test("revoking a token asks first; Cancel keeps it", async ({ page }) => {
+  await page.goto(`/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/account`);
+  const revoke = page.getByRole("button", { name: en.revokeOf("asked") });
+  await clicked(
+    page,
+    async () => {
+      await page.getByLabel(en.tokenName).fill("asked");
+      await page.getByRole("button", { name: en.tokenCreate }).click({ timeout: 2000 });
+    },
+    () => expect(revoke).toBeVisible({ timeout: 4000 }),
+  );
+  const dialog = page.getByRole("dialog", { name: en.revokeOf("asked") });
+  await revoke.click();
+  await dialog.getByRole("button", { name: en.cancel }).click();
+  await expect(dialog).toBeHidden();
+  await expect(revoke).toBeVisible();
+  await revoke.click();
+  await dialog.getByRole("button", { name: en.revoke, exact: true }).click();
+  await expect(revoke).toHaveCount(0);
+});
+
+test("a wrong code is said to be wrong", async ({ page }) => {
+  await page.route("**/api/auth/email-otp/send-verification-otp", (route) => route.fulfill({ json: { success: true } }));
+  await page.goto("/sign-in");
+  await clicked(
+    page,
+    async () => {
+      await page.getByLabel(en.email).fill(PERSON);
+      await page.getByRole("button", { name: en.sendCode }).click({ timeout: 2000 });
+    },
+    () => expect(page.getByLabel(en.code, { exact: true })).toBeVisible({ timeout: 4000 }),
+  );
+  await page.getByLabel(en.code, { exact: true }).fill("000000");
+  await page.getByRole("button", { name: en.checkCode, exact: true }).click();
+  await expect(page.getByText(en.wrongCode)).toBeVisible();
+});

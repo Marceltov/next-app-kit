@@ -5,7 +5,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { en, TEXTS, type AccountTexts } from "./texts.js";
 
-/** Class names by what they are for. `heading` is a page's h1, `row` a line of a list, `fields` a form's fields side by side, `stack` the sign-in form. */
+/** Class names by what they are for. `heading` is a page's h1, `row` a line of a list, `fields` a form's fields side by side, `stack` the sign-in form; from `dialog` on, a question before something is gone. */
 export type Look = Partial<
   Record<
     | "heading"
@@ -24,6 +24,11 @@ export type Look = Partial<
     | "note"
     | "error"
     | "token"
+    | "dialog"
+    | "body"
+    | "actions"
+    | "cancel"
+    | "confirm"
     | "stack",
     string
   >

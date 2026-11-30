@@ -51,7 +51,12 @@ export function SignIn({ methods, next, signInPage, refused }: { methods: Method
   };
   const verify = async (e: FormEvent) => {
     e.preventDefault();
-    goOn(await attempt(() => authClient.signIn.emailOtp({ email, otp: code.trim() })));
+    goOn(
+      await attempt(
+        () => authClient.signIn.emailOtp({ email, otp: code.trim() }),
+        () => t.wrongCode,
+      ),
+    );
   };
 
   return (
@@ -88,7 +93,7 @@ export function SignIn({ methods, next, signInPage, refused }: { methods: Method
             />
           </label>
           <button type="submit" className={look.primary} disabled={busy}>
-            {t.signIn}
+            {t.checkCode}
           </button>
           <button
             type="button"

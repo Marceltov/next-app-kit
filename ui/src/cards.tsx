@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import type { AccountActions, AccountData, AccountProblem } from "next-app-kit/account";
 import { authClient, codeOf, passkeyClosed } from "./client.js";
+import { ConfirmDialog } from "./dialog.js";
 import { Card, Row, useAccount } from "./look.js";
 import type { AccountTexts } from "./texts.js";
 
@@ -190,6 +191,7 @@ export function Tokens({
   const [days, setDays] = useState("90");
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -214,12 +216,7 @@ export function Tokens({
               ...(k.expires_at ? [t.tokenEnds(stamp(k.expires_at))] : []),
             ].join(" · ")}
           >
-            <button
-              type="button"
-              className={look.button}
-              aria-label={t.revokeOf(k.name)}
-              onClick={() => void actions.revokeToken(k.id).then((r) => setError(problemText(t, r.problem)))}
-            >
+            <button type="button" className={look.button} aria-label={t.revokeOf(k.name)} onClick={() => setRevoking({ id: k.id, name: k.name })}>
               {t.revoke}
             </button>
           </Row>
@@ -258,6 +255,20 @@ export function Tokens({
           <code>{made}</code>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={revoking !== null}
+        title={revoking ? t.revokeOf(revoking.name) : ""}
+        text={revoking ? t.revokeConfirm(revoking.name) : ""}
+        confirm={t.revoke}
+        cancel={t.cancel}
+        look={look}
+        onClose={() => setRevoking(null)}
+        onConfirm={() => {
+          const { id } = revoking!;
+          setRevoking(null);
+          void actions.revokeToken(id).then((r) => setError(problemText(t, r.problem)));
+        }}
+      />
     </Card>
   );
 }
