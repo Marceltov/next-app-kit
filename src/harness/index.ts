@@ -8,9 +8,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect } from "vitest";
-import { openAuth, type Auth, type SignInSettings } from "./accounts.js";
-import type { MailTexts, SignInMail } from "./mail.js";
-import { authServerMetadataRoute } from "./routes.js";
+import { openAuth, type Auth, type SignInSettings } from "sesamcp/signin";
+import type { MailTexts, SignInMail } from "sesamcp/signin";
+import { authServerMetadataRoute } from "sesamcp/signin";
 
 export const TEXTS: Record<string, MailTexts> = {
   en: { subject: (code) => `${code} is your sign-in code`, body: (code, link) => `Code ${code}${link ? `, or open ${link}` : ""}` },

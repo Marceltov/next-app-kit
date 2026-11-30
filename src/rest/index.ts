@@ -11,7 +11,7 @@
 // headers and may return an ETag with its 200; restRoute then answers a request whose If-None-Match names it 304 without the body, so a
 // client that polls a file (the site build fetching every photo) moves only what changed.
 import * as z from "zod";
-import type { Tool } from "../mcp/tools.js";
+import type { Tool } from "../mcp/index.js";
 import type { RestCaller } from "../tokens/index.js";
 
 export const API_PREFIX = "/api/v1";
