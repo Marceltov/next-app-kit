@@ -13,8 +13,16 @@ const NO_NEXT = {
 export default defineConfig([
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  { files: ["src/**"], ignores: ["src/next/**"], rules: { "no-restricted-imports": ["error", NO_NEXT] } },
+  { files: ["src/**", "ui/**"], ignores: ["src/next/**"], rules: { "no-restricted-imports": ["error", NO_NEXT] } },
   // Last, so no ESLint rule argues with Prettier's layout.
   prettier,
-  globalIgnores(["dist/**", "coverage/**", "examples/*/.next/**", "examples/*/next-env.d.ts", "examples/*/test-results/**", "examples/*/playwright-report/**"]),
+  globalIgnores([
+    "dist/**",
+    "ui/dist/**",
+    "coverage/**",
+    "examples/*/.next/**",
+    "examples/*/next-env.d.ts",
+    "examples/*/test-results/**",
+    "examples/*/playwright-report/**",
+  ]),
 ]);

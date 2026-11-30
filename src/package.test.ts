@@ -2,7 +2,7 @@
 // running two copies; every peer is also installed here at that same version, so the tests run against what the apps get; and every
 // `exports` entry points at a file the build writes (built into a temporary directory, never into the repository's dist/).
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -34,4 +34,24 @@ describe("package.json", () => {
       expect(existsSync(join(out, target.slice("./dist/".length))), target).toBe(true);
     }
   }, 60_000);
+});
+
+describe("ui/package.json", () => {
+  const ui = JSON.parse(readFileSync(join(root, "ui/package.json"), "utf8")) as typeof pkg & { version: string };
+  const kit = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
+
+  it("is at the kit's version and takes exactly that kit", () => {
+    expect(ui.version).toBe(kit.version);
+    expect(ui.peerDependencies["next-app-kit"]).toBe(kit.version);
+  });
+
+  it("has the kit's own peers at the kit's versions, and React at the version tested here", () => {
+    for (const [name, version] of Object.entries(ui.peerDependencies)) if (name !== "next-app-kit") expect(pkg.devDependencies[name], name).toBe(version);
+  });
+
+  it("imports nothing of the kit but types: the kit is server code", () => {
+    for (const f of readdirSync(join(root, "ui/src")).filter((n) => !n.includes(".test.")))
+      for (const line of readFileSync(join(root, "ui/src", f), "utf8").split("\n"))
+        if (/from "(next-app-kit|sesamcp)/.test(line)) expect(line, f).toMatch(/^import type /);
+  });
 });

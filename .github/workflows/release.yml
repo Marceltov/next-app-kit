@@ -31,7 +31,9 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           mkdir release
+          [ "$version" = "$(node -p 'require("./ui/package.json").version')" ] || { echo "::error::ui/package.json is not at $version"; exit 1; }
           npm pack --pack-destination release
+          npm pack ./ui --pack-destination release
           npm sbom --package-lock-only --omit dev --sbom-format cyclonedx > "release/next-app-kit-$version-npm.cdx.json"
           ls -l release
       - uses: actions/upload-artifact@v7
@@ -65,6 +67,7 @@ jobs:
           {
             printf '%s\n\n' "$headline"
             printf '```sh\nnpm install https://github.com/%s/releases/download/%s/next-app-kit-%s.tgz\n```\n\n' "$GH_REPO" "$TAG" "${TAG#v}"
+            printf 'The account cards and the sign-in form, at the same version:\n\n```sh\nnpm install https://github.com/%s/releases/download/%s/next-app-kit-ui-%s.tgz\n```\n\n' "$GH_REPO" "$TAG" "${TAG#v}"
             gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body
           } > notes.md
           cat notes.md

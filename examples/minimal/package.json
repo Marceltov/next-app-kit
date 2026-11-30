@@ -25,6 +25,7 @@
     "kysely": "0.29.8",
     "next": "16.4.6",
     "next-app-kit": "file:../..",
+    "next-app-kit-ui": "file:../../ui",
     "nodemailer": "10.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
