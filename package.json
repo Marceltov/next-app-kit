@@ -116,7 +116,7 @@
   },
   "dependencies": {
     "busboy": "1.6.0",
-    "sesamcp": "https://github.com/Marceltov/sesamcp/releases/download/v0.2.0/sesamcp-0.2.0.tgz"
+    "sesamcp": "0.2.1"
   },
   "allowScripts": {
     "better-sqlite3": false
