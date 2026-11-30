@@ -72,7 +72,7 @@ An app passes its prefix (`UPLOAD`, `NOTICEBOX`, …) and the kit reads only `<P
 For an app that has sign-in, tokens, MCP or pages of its own. Each step works by itself and can be its own pull request; only the fourth changes stored data.
 
 1. **Install** both packages and the peers at the kit's versions; call `checkPeers()` in a unit test. No `legacy-peer-deps`.
-2. **`next.config.ts`:** `serverExternalPackages: SERVER_EXTERNAL` if the runtime is opened from more than one bundle, and `outputFileTracingIncludes: { "/**": IMAGE_FILES }` for a standalone image (both from `next-app-kit/image`). `next-app-kit-ui` is in neither.
+2. **`next.config.ts`:** `serverExternalPackages: SERVER_EXTERNAL` if the runtime is opened from more than one bundle, and `outputFileTracingIncludes: { "*": IMAGE_FILES }` for a standalone image (both from `next-app-kit/image`). `next-app-kit-ui` is in neither.
 3. **Settings:** the kit reads `<PREFIX>_*` ([Settings](#settings)). Rename the app's own variables to these, in `.env.example` and on the server, in the same deploy.
 4. **Data:** `auth.sqlite` is the kit's. If the app already used Better Auth with the same secret and cookie, people and sessions stay; keep a fixture of the old file in a test that opens it and finds the person and their session. API tokens of the app's own making are not carried over: make them again. The app's tables move to `migrate` with a baseline equal to what its old migrations ended at.
 5. **Route files:** one line each ([Route files](#route-files)); delete the app's handlers.
