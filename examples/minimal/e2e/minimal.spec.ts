@@ -183,3 +183,40 @@ test("the server renders the sign-in form and the cards, with the kit in serverE
   const page = await request.get(`/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/account`);
   expect(await page.text()).toContain(`>${en.tokenCreate}</button>`);
 });
+
+test("a dialog takes the focus, keeps it and gives it back; only its confirm confirms", async ({ page }) => {
+  await page.goto("/parts");
+  const opener = page.getByRole("button", { name: "Delete", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Delete it?" });
+  await expect(async () => {
+    await opener.click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Deleted 0")).toBeVisible();
+  await opener.click();
+  await dialog.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Deleted 1")).toBeVisible();
+});
+
+test("tabs move by arrow, wrap around, and stay open after a reload", async ({ page }) => {
+  await page.goto("/parts?tab=two");
+  const [one, two] = [page.getByRole("tab", { name: "One" }), page.getByRole("tab", { name: "Two" })];
+  await expect(two).toHaveAttribute("aria-selected", "true");
+  await expect(async () => {
+    await two.press("ArrowRight");
+    await expect(one).toBeFocused({ timeout: 500 });
+  }).toPass();
+  await expect(page).toHaveURL(/tab=one/);
+  await expect(page.getByRole("tabpanel", { name: "Two" })).toBeHidden();
+  await one.press("ArrowLeft");
+  await expect(two).toBeFocused();
+  await page.reload();
+  await expect(page.getByText("Second")).toBeVisible();
+});

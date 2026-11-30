@@ -2,7 +2,22 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { AccountLook, Assistants, ConsentPage, de, en, Passkeys, Profile, Sessions, SignIn, SignInPage, Tokens, type LookProps } from "./index.js";
+import {
+  AccountLook,
+  Assistants,
+  ConfirmDialog,
+  ConsentPage,
+  de,
+  en,
+  Passkeys,
+  Profile,
+  Sessions,
+  SignIn,
+  SignInPage,
+  Tabs,
+  Tokens,
+  type LookProps,
+} from "./index.js";
 
 const account = {
   name: "Ada",
@@ -56,4 +71,31 @@ it("the sign-in page says whom it is for, and the consent page who asks", () => 
     renderToStaticMarkup(h(AccountLook, { lang: "en", children: null }, h(ConsentPage, { appName: "Planner", view: { client, email: "ada@example.com" } })));
   expect(consent("Claude")).toContain("Claude wants to read and change");
   expect(consent(null)).toContain("An app wants");
+});
+
+it("dialogs and tabs need nothing around them, and wear only the app's class names", () => {
+  const noop = () => {};
+  const dialog = (look?: object) =>
+    renderToStaticMarkup(h(ConfirmDialog, { open: true, title: "T", text: "X", confirm: "Y", cancel: "N", onClose: noop, onConfirm: noop, look }));
+  expect(dialog()).not.toContain("class=");
+  const worn = dialog({ dialog: "a", title: "b", body: "c", actions: "d", cancel: "e", confirm: "f" });
+  expect([...worn.matchAll(/class="(.)"/g)].map((m) => m[1])).toEqual(["a", "b", "c", "d", "e", "f"]);
+  expect(
+    renderToStaticMarkup(h(ConfirmDialog, { open: false, title: "T", text: "X", confirm: "Y", cancel: "N", onClose: noop, onConfirm: noop })),
+  ).not.toContain("X");
+  const tabs = (initial: string, look?: object) =>
+    renderToStaticMarkup(
+      h(Tabs, {
+        label: "L",
+        initial,
+        look,
+        tabs: [
+          { id: "1", label: "One", panel: "p1" },
+          { id: "2", label: "Two", panel: "p2" },
+        ],
+      }),
+    );
+  expect(tabs("1")).not.toContain("class=");
+  expect(tabs("2", { tab: "t", selected: "s" })).toMatch(/aria-selected="false"[^>]*class="t".*aria-selected="true"[^>]*class="s"/);
+  expect(tabs("nope")).toMatch(/aria-selected="true"[^>]*>One/);
 });
