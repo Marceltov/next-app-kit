@@ -4,6 +4,7 @@
 // unless it threw, and then it is asked again at the next request. That also keeps /mcp's context one object, which mcpRoute needs (it
 // keeps one MCP handler per context object). This is the one part allowed to import Next.js; the handlers need nothing of it beyond
 // the standard Request and Response, so an app's tests call them as plain functions.
+import type { Uploads } from "../uploads/index.js";
 import { once } from "../once.js";
 import { mcpRoute, type McpContext } from "../mcp/index.js";
 import { restRoute, type OpenApiInfo, type Op } from "../rest/index.js";
@@ -129,4 +130,13 @@ export function pagePerson(o: PagePerson): { requirePerson: (path: string) => Pr
     /** For a page: the person, or a redirect to the sign-in page that comes back to `path` (as the browser sees it, no language in it). */
     requirePerson: async (path) => (await actionPerson()) ?? o.redirect(`${o.signInPage}?${new URLSearchParams({ next: path })}`),
   };
+}
+
+/**
+ * app/api/uploads/[token]/route.ts: where create_upload's file is PUT, its token the only credential. Outside the app's proxy, or Next cuts
+ * the body at 10 MB.
+ */
+export function uploadHandler(getUploads: Getter<Uploads>): { PUT: (req: Request, ctx: { params: Promise<{ token: string }> }) => Promise<Response> } {
+  const uploads = once(getUploads);
+  return { PUT: async (req, ctx) => (await uploads()).receive(req, (await ctx.params).token) };
 }

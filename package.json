@@ -73,6 +73,10 @@
     "./image": {
       "types": "./dist/image/index.d.ts",
       "default": "./dist/image/index.js"
+    },
+    "./uploads": {
+      "types": "./dist/uploads/index.d.ts",
+      "default": "./dist/uploads/index.js"
     }
   },
   "bin": {
@@ -148,7 +152,7 @@
   },
   "dependencies": {
     "busboy": "1.6.0",
-    "sesamcp": "0.2.1"
+    "sesamcp": "https://github.com/Marceltov/sesamcp/releases/download/v0.3.0/sesamcp-0.3.0.tgz"
   },
   "allowScripts": {
     "better-sqlite3": false

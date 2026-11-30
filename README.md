@@ -26,6 +26,7 @@ One entry point per part; only `next-app-kit/next` imports Next.js.
 | `next-app-kit/openapi`    | Writes or checks the committed openapi.json; needs the app's vite and prettier (`openApiFile`)                                                                                                                                                   |
 | `next-app-kit/entrypoint` | Gives up root before the server starts (`dropRoot`)                                                                                                                                                                                              |
 | `next-app-kit/image`      | What next.config.ts needs for a standalone image (`SERVER_EXTERNAL`, `IMAGE_FILES`)                                                                                                                                                              |
+| `next-app-kit/uploads`    | Files for a tool by URL: `create_upload`, then `curl -T` (`Uploads`, `createUploadTool`, `uploadOwner`); its route is `uploadHandler` in `next-app-kit/next`                                                                                     |
 | `next-app-kit/testing`    | Signing in for tests and end-to-end runs, calling a tool, checking the peers (`freshAuth`, `signedInCookie`, `testSignInRoute`, `callTool`, `checkPeers`)                                                                                        |
 
 ## Install
@@ -175,6 +176,7 @@ The kit's /mcp and /api/v1 take bearer tokens only, never the session cookie, so
 - `signedInCookie(auth, email)`: signs a person on the allowlist in through Better Auth's server side (creating them on first use) and returns the session cookie as a `cookie` header carries it. An address not on the list, or taken off it since, throws `SignInRefused`; any other failure throws as it is.
 - `testSignInRoute(prefix, auth)`: `GET ?email=…&next=/path` signs the browser in, for Playwright against `next dev` (403 for an address the allowlist refuses, 500 for any other failure). It returns a handler only with `<PREFIX>_E2E=1` outside production; under `NODE_ENV=production` it returns `undefined`, so the route file exports no `GET`, and the handler is compiled out of the production build (`examples/minimal` checks both in CI: `npm run test:absent`).
 - `callTool(ctx, who, name, input)`: runs one MCP tool as `who`, through the MCP server, without a token.
+- `checkRoutesMirrorTools(apiDir, routes, tools)`: throws unless every route handler under `app/api` has an MCP tool or a written reason why not.
 - `checkPeers(appDir?)`: throws unless every peer the kit names is installed at its exact version ([Peers move together](#peers-move-together)); `appDir` defaults to the working directory.
 
 ## Example

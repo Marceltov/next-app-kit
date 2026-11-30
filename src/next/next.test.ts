@@ -1,3 +1,6 @@
+import { Uploads } from "../uploads/index.js";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
 // next-app-kit/next: the route handlers an app exports from its route files. Each is called here as Next.js calls it, with a Request, against
 // Better Auth running for real behind the sign-in test server (../signin/testing.ts), so the tokens are the ones clients hold.
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -7,7 +10,7 @@ import type { Op } from "../rest/index.js";
 import { oauthFor, startHarness, type Harness } from "../harness/index.js";
 import { signedInCookie } from "../testing/index.js";
 import { createApiToken } from "../tokens/index.js";
-import { authHandler, mcpHandler, restHandler, wellKnownHandlers, type RestApp, healthHandler, pagePerson, switchHandler } from "./index.js";
+import { authHandler, mcpHandler, restHandler, wellKnownHandlers, type RestApp, healthHandler, pagePerson, switchHandler, uploadHandler } from "./index.js";
 
 const greet = defineTool({
   name: "greet",
@@ -184,4 +187,21 @@ test("a page without a person goes to the sign-in page and back to its path; an 
   await expect(ask(null).requirePerson("/models/1?tab=a")).rejects.toThrow("/signin?next=%2Fmodels%2F1%3Ftab%3Da");
   expect(await ask(null).actionPerson()).toBeNull();
   expect(await ask({ id: "p" }).requirePerson("/")).toEqual({ id: "p" });
+});
+
+test("an upload's file is PUT to its token's URL, once, and opened only when asked for", async () => {
+  let opened = 0;
+  const dir = mkdtempSync(join(process.env.DATA_DIR!, "up-"));
+  const uploads = new Uploads({ dir: join(dir, "u"), url: (t) => t, maxBytes: 10 });
+  const { PUT } = uploadHandler(() => (opened++, uploads));
+  expect(opened).toBe(0);
+  const put = (token: string, body: string) => PUT(new Request("http://app.invalid/", { method: "PUT", body }), { params: Promise.resolve({ token }) });
+  const made = await uploads.create("me", { filename: "a.3mf" });
+  if ("error" in made) throw new Error(made.error);
+  expect((await put("nope", "x")).status).toBe(404);
+  expect((await put(made.upload_url, "01234567890")).status).toBe(413);
+  expect((await put(made.upload_url, "abc")).status).toBe(201);
+  expect((await put(made.upload_url, "abc")).status).toBe(409);
+  expect(await uploads.take("you", [made.upload_id])).toHaveProperty("error");
+  expect(opened).toBe(1);
 });
