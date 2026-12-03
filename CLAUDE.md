@@ -38,7 +38,7 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped bumps; patch and mino
 - Migrations: the kit holds the runner (`migrate`); apps keep their list in `backend/db/migrations.ts` and run it with `migrate`.
 - No app domain: an app passes its env prefix, token prefix, tools, operations and `log`.
 
-- `ui/` is `next-app-kit-ui`, the account cards and the sign-in form (React, no Next.js, no class names): a package of its own because the kit may be in an app's `serverExternalPackages` (ADR 0004). It takes only types from the kit, and its version is the kit's.
+- `ui/` is `next-app-kit-ui`, the account cards and the sign-in form (React, no Next.js, no class names): a package of its own because the kit may be in an app's `serverExternalPackages` (ADR 0004). It takes only types from the kit, and `next-app-kit/display`, which imports no server module (ADR 0006; `src/package.test.ts`); its version is the kit's.
 - `src/signin`, `src/tokens`, `src/mcp`, `src/testing` and `src/cli.ts` only re-export [Sesamcp](https://github.com/Marceltov/sesamcp) (`typescript/` there): a change to sign-in, tokens, tools or the MCP endpoint is made in Sesamcp. `src/harness/` is the sign-in test server of this repository's own tests.
 
 ## Rules

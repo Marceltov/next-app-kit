@@ -5,6 +5,8 @@
 //   long:  in sentences and details, "Dec 3, 2026, 19:14" / "3. Dez. 2026, 19:14"
 //   clock: a time of today, "19:14"
 //   tick:  a live log's time, "19:14:05"
+import { isTimeZone } from "./settings.js";
+
 export type DateLength = "short" | "long" | "clock" | "tick";
 
 /**
@@ -32,8 +34,11 @@ export function dateOptions(length: DateLength, format: DateFormat = {}): Intl.D
   return format.hourCycle ? { ...options, hourCycle: format.hourCycle } : options;
 }
 
-/** A writer of one length of date in a language and a time zone. Make it once per page or list, not per date: Intl's setup is the cost. */
+/**
+ * A writer of one length of date in a language and a time zone. Make it once per page or list, not per date: Intl's setup is the cost. A
+ * zone this Intl doesn't know (a browser older than the server) is written in UTC rather than breaking the page.
+ */
 export function stamp(lang: string, timeZone: string, length: DateLength = "long", format: DateFormat = {}): Stamp {
-  const f = new Intl.DateTimeFormat(lang, { ...dateOptions(length, format), timeZone });
+  const f = new Intl.DateTimeFormat(lang, { ...dateOptions(length, format), timeZone: isTimeZone(timeZone) ? timeZone : "UTC" });
   return (at) => f.format(at instanceof Date ? at : new Date(at));
 }

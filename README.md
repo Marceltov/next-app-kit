@@ -8,26 +8,27 @@ Licence: AGPL-3.0, because it is built on Sesamcp; releases before 0.3.0 stay Ap
 
 One entry point per part; only `next-app-kit/next` imports Next.js.
 
-| Entry point               | What it holds                                                                                                                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `next-app-kit/signin`     | Better Auth in its own `auth.sqlite`: the allowlist, a code or link by email, passkeys, OIDC providers, the OAuth server for MCP clients and scripts (`signInFromEnv`, `openAuth`, `personOf`, `stillAllowed`, `signInMethods`, `refusedSignIn`) |
-| `next-app-kit/tokens`     | API tokens, hashed, scoped `read` or `read+write`, 90 days by default and at most 365 (`createApiToken`, `listApiTokens`, `revokeApiToken`, `restCaller`)                                                                                        |
-| `next-app-kit/account`    | What a person's own page shows, in one call, and what its cards do (`accountData`, `createToken`, `revokeToken`, `endConnection`); the sign-in and consent pages' logic and the sign-in mail (`signInView`, `consentView`, `mailTexts`)          |
-| `next-app-kit-ui`         | A package of its own: the account page's cards and the sign-in form, React client components in the app's look (`AccountLook`, `Profile`, `Passkeys`, `Sessions`, `Assistants`, `Tokens`, `SignInPage`, `ConsentPage`, `authClient`)             |
-| `next-app-kit/mcp`        | The MCP endpoint (Streamable HTTP, POST only): origin and token checks, tools whose results carry `guidance: string[]`, connected clients (`defineTool`, `refuse`, `mcpRoute`, `connections`, `revokeConnection`)                                |
-| `next-app-kit/rest`       | The REST route table under `/api/v1` and its OpenAPI document; every operation mirrors a tool or names why not (`Op`, `fail`, `restRoute`, `openApiDocument`, `checkOpsMirrorTools`)                                                             |
-| `next-app-kit/multipart`  | Multipart uploads into a temporary folder, each file field by its own rule, every problem listed (`readMultipart`, `MultipartError`)                                                                                                             |
-| `next-app-kit/files`      | Files of an app's records, stored in chunks in the app's SQLite and served safely (`FileStore`, `fileRoute`, `signedFileUrl`), or on disk (`diskResponse`)                                                                                       |
-| `next-app-kit/migrations` | The migrations runner (`migrate`)                                                                                                                                                                                                                |
-| `next-app-kit/next`       | The route handlers (`authHandler`, `wellKnownHandlers`, `mcpHandler`, `restHandler`, `healthHandler`, `switchHandler`), and who a page is for (`pagePerson`)                                                                                     |
-| `next-app-kit/database`   | An app's SQLite database: kysely over better-sqlite3, WAL, foreign keys, migrated (`openDatabase`)                                                                                                                                               |
-| `next-app-kit/outcome`    | What a refusable domain function returns, its transaction, and the refusal as REST's reply or a tool's (`Outcome`, `mutation`, `answer`, `refused`)                                                                                              |
-| `next-app-kit/mail`       | The app's own mail over SMTP (`smtpSender`)                                                                                                                                                                                                      |
-| `next-app-kit/openapi`    | Writes or checks the committed openapi.json; needs the app's vite and prettier (`openApiFile`)                                                                                                                                                   |
-| `next-app-kit/entrypoint` | Gives up root before the server starts (`dropRoot`)                                                                                                                                                                                              |
-| `next-app-kit/image`      | What next.config.ts needs for a standalone image (`SERVER_EXTERNAL`, `IMAGE_FILES`)                                                                                                                                                              |
-| `next-app-kit/uploads`    | Files for a tool by URL: `create_upload`, then `curl -T` (`Uploads`, `createUploadTool`, `uploadOwner`); its route is `uploadHandler` in `next-app-kit/next`                                                                                     |
-| `next-app-kit/testing`    | Signing in for tests and end-to-end runs, calling a tool, checking the peers (`freshAuth`, `signedInCookie`, `testSignInRoute`, `callTool`, `checkPeers`)                                                                                        |
+| Entry point               | What it holds                                                                                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next-app-kit/signin`     | Better Auth in its own `auth.sqlite`: the allowlist, a code or link by email, passkeys, OIDC providers, the OAuth server for MCP clients and scripts (`signInFromEnv`, `openAuth`, `personOf`, `stillAllowed`, `signInMethods`, `refusedSignIn`)                                |
+| `next-app-kit/tokens`     | API tokens, hashed, scoped `read` or `read+write`, 90 days by default and at most 365 (`createApiToken`, `listApiTokens`, `revokeApiToken`, `restCaller`)                                                                                                                       |
+| `next-app-kit/account`    | What a person's own page shows, in one call, and what its cards do (`accountData`, `createToken`, `revokeToken`, `endConnection`); the sign-in and consent pages' logic and the sign-in mail (`signInView`, `consentView`, `mailTexts`)                                         |
+| `next-app-kit/display`    | The theme and the time zone a page renders with, a person's own zone, and one way to write dates on the server and in the browser (`display`, `ZONE_SCRIPT`, `stamp`, `DateFormat`, `chosenTimeZone`, `timeZones`, `themeAttribute`); [Display settings](#display-settings)     |
+| `next-app-kit-ui`         | A package of its own: the account page's cards and the sign-in form, React client components in the app's look (`AccountLook`, `Profile`, `Passkeys`, `Sessions`, `Assistants`, `Tokens`, `SignInPage`, `ConsentPage`, `authClient`, `DisplaySettings`, `useDates`, `setTheme`) |
+| `next-app-kit/mcp`        | The MCP endpoint (Streamable HTTP, POST only): origin and token checks, tools whose results carry `guidance: string[]`, connected clients (`defineTool`, `refuse`, `mcpRoute`, `connections`, `revokeConnection`)                                                               |
+| `next-app-kit/rest`       | The REST route table under `/api/v1` and its OpenAPI document; every operation mirrors a tool or names why not (`Op`, `fail`, `restRoute`, `openApiDocument`, `checkOpsMirrorTools`)                                                                                            |
+| `next-app-kit/multipart`  | Multipart uploads into a temporary folder, each file field by its own rule, every problem listed (`readMultipart`, `MultipartError`)                                                                                                                                            |
+| `next-app-kit/files`      | Files of an app's records, stored in chunks in the app's SQLite and served safely (`FileStore`, `fileRoute`, `signedFileUrl`), or on disk (`diskResponse`)                                                                                                                      |
+| `next-app-kit/migrations` | The migrations runner (`migrate`)                                                                                                                                                                                                                                               |
+| `next-app-kit/next`       | The route handlers (`authHandler`, `wellKnownHandlers`, `mcpHandler`, `restHandler`, `healthHandler`, `switchHandler`), and who a page is for (`pagePerson`)                                                                                                                    |
+| `next-app-kit/database`   | An app's SQLite database: kysely over better-sqlite3, WAL, foreign keys, migrated (`openDatabase`)                                                                                                                                                                              |
+| `next-app-kit/outcome`    | What a refusable domain function returns, its transaction, and the refusal as REST's reply or a tool's (`Outcome`, `mutation`, `answer`, `refused`)                                                                                                                             |
+| `next-app-kit/mail`       | The app's own mail over SMTP (`smtpSender`)                                                                                                                                                                                                                                     |
+| `next-app-kit/openapi`    | Writes or checks the committed openapi.json; needs the app's vite and prettier (`openApiFile`)                                                                                                                                                                                  |
+| `next-app-kit/entrypoint` | Gives up root before the server starts (`dropRoot`)                                                                                                                                                                                                                             |
+| `next-app-kit/image`      | What next.config.ts needs for a standalone image (`SERVER_EXTERNAL`, `IMAGE_FILES`)                                                                                                                                                                                             |
+| `next-app-kit/uploads`    | Files for a tool by URL: `create_upload`, then `curl -T` (`Uploads`, `createUploadTool`, `uploadOwner`); its route is `uploadHandler` in `next-app-kit/next`                                                                                                                    |
+| `next-app-kit/testing`    | Signing in for tests and end-to-end runs, calling a tool, checking the peers (`freshAuth`, `signedInCookie`, `testSignInRoute`, `callTool`, `checkPeers`)                                                                                                                       |
 
 ## Install
 
@@ -158,14 +159,46 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 
 ## The account page
 
-`next-app-kit-ui` is installed beside the kit ([Install](#install)). Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone dateFormat look texts>`:
+`next-app-kit-ui` is installed beside the kit ([Install](#install)). Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang look texts>`:
 
 - `look` gives class names by what they are for (`panel`, `title`, `field`, `button`, …); the cards bring none.
-- `timeZone` is the zone of every date on the cards (UTC without it). `dateFormat` is how they are written: `Intl.DateTimeFormatOptions` over the default `{ dateStyle: "medium", timeStyle: "short" }`, so `dateFormat={{ hourCycle: "h23" }}` gives "Dec 3, 2026, 19:47" in English. Options that name parts of their own (`year`, `hour`, …) replace the two styles, which Intl won't mix with them; a `timeZone` in it is not used.
+- Inside `<DisplaySettings>` ([Display settings](#display-settings)) the cards write dates as the rest of the page: its `long` length, in its zone and format. `timeZone` and `dateFormat` override that, as they did before: `timeZone` is the zone of every date on the cards (the page's, else UTC, without it). `dateFormat` is then how they are written: `Intl.DateTimeFormatOptions` over the default `{ dateStyle: "medium", timeStyle: "short" }`, so `dateFormat={{ hourCycle: "h23" }}` gives "Dec 3, 2026, 19:47" in English. Options that name parts of their own (`year`, `hour`, …) replace the two styles, which Intl won't mix with them; a `timeZone` in it is not used.
 - `lang` is `de` or `en`. `texts` puts an app's own words over any of them; functions can't cross from a server component, so an app that uses it wraps `AccountLook` in a "use client" file.
-- `actions` are four server actions of the app: `createToken`, `revokeToken`, `endConnection`, each one call into `next-app-kit/account` followed by `revalidatePath`, and `refresh`, which only revalidates.
+- `actions` are server actions of the app: `createToken`, `revokeToken`, `endConnection` and `saveTimeZone`, each one call into `next-app-kit/account` followed by `revalidatePath`, and `refresh`, which only revalidates. `saveTimeZone` is optional: with it, the Profile card has a "Time zone" field (the device's by default, or one of Intl's zones).
 
 [`app/account`](examples/minimal/app/account) and [`app/sign-in`](examples/minimal/app/sign-in) are the whole of it.
+
+## Display settings
+
+`next-app-kit/display` and `next-app-kit-ui` hold what every app shows the same way: the theme (light, dark or the device's, in a `theme` cookie), the time zone of its dates, and one way to write them ([ADR 0006](docs/adr/0006-display-settings-and-a-time-zone-per-person.md)). The language stays the app's.
+
+- **The zone** is the person's choice (the Profile card's "Time zone", kept with their account, so it holds on every device), else the zone their browser reported (`ZONE_SCRIPT` in the page's head writes it into a `tz` cookie for the next request), else UTC. A zone Intl doesn't know is passed over. `display(headers, auth)` returns `{ timeZone, theme }` for the request; without `auth` only the cookies count. For what the server writes without a request (a mail), `chosenTimeZone(auth, userId)` is the person's choice or null.
+- **Dates** are written by `stamp(lang, timeZone, length, format)` in four lengths: `short` ("Dec 3, 19:14" / "3. Dez., 19:14", for lists), `long` ("Dec 3, 2026, 19:14" / "3. Dez. 2026, 19:14"), `clock` ("19:14") and `tick` ("19:14:05"). The app sets its `DateFormat` once: `{ hourCycle: "h23" }` for a 24-hour clock (without it the language decides), and `lengths` for its own options of a length. The server and the browser format with the same options and zone, so a page hydrates without a mismatch.
+- **The theme menu** is the app's own, in its look; it calls `setTheme(theme)` (`next-app-kit-ui`), which writes the cookie and sets `data-theme` on `<html>` at once (none for the device's, so the CSS follows `prefers-color-scheme`).
+
+The root layout, once:
+
+```tsx
+// app/display.ts
+export const FORMAT: DateFormat = { hourCycle: "h23" };
+
+// app/layout.tsx (app/[lang]/layout.tsx with a language in the path)
+const settings = await display(await headers(), await auth());
+return (
+  <html lang={lang} data-theme={themeAttribute(settings.theme)}>
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: ZONE_SCRIPT }} />
+    </head>
+    <body>
+      <DisplaySettings lang={lang} display={settings} format={FORMAT}>
+        {children}
+      </DisplaySettings>
+    </body>
+  </html>
+);
+```
+
+A client component writes a date with `useDates("short")(at)`, and reads the theme for its menu from `useDisplaySettings()`. A server component writes one with `stamp(lang, (await display(h, auth)).timeZone, "short", FORMAT)(at)`. The account page passes no zone or format any more, only `saveTimeZone` among its actions. [`examples/minimal`](examples/minimal) has all of it.
 
 ## The sign-in mail's language
 
@@ -257,7 +290,7 @@ export const GET = async (req: Request, { params }: { params: Promise<{ id: stri
 
 ## Decisions
 
-Why the kit exists, what it was extracted from and what changed on the way: [ADR 0001](docs/adr/0001-shared-infrastructure-lives-once-in-next-app-kit.md).
+Why the kit exists, what it was extracted from and what changed on the way: [ADR 0001](docs/adr/0001-shared-infrastructure-lives-once-in-next-app-kit.md). The display settings and where a person's zone is kept: [ADR 0006](docs/adr/0006-display-settings-and-a-time-zone-per-person.md).
 
 ## License
 

@@ -91,6 +91,10 @@ describe("dates", () => {
     expect(stamp("en", "UTC", "short", format)(AT)).toBe("Dec 3, 06:14 PM");
   });
 
+  it("are written in UTC in a zone this Intl doesn't know, rather than breaking the page", () => {
+    expect(stamp("en", "Mars/Olympus", "clock", H23)(AT)).toBe("18:14");
+  });
+
   it("take what a database or JSON holds", () => {
     const s = stamp("en", "UTC", "tick", H23);
     expect([s(AT), s(Date.parse(AT)), s(new Date(AT))]).toEqual(["18:14:05", "18:14:05", "18:14:05"]);
