@@ -172,7 +172,7 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 
 `next-app-kit/display` and `next-app-kit-ui` hold what every app shows the same way: the theme (light, dark or the device's, in a `theme` cookie), the time zone of its dates, and one way to write them ([ADR 0006](docs/adr/0006-display-settings-and-a-time-zone-per-person.md)). The language stays the app's.
 
-- **The zone** is the person's choice (the Profile card's "Time zone", a `timeZone` field of their Better Auth user, so it holds on every device), else the zone their browser reported (`ZONE_SCRIPT` in the page's head writes it into a `tz` cookie for the next request), else UTC. A zone Intl doesn't know is passed over. `display(headers, auth)` returns `{ timeZone, theme }` for the request; without `auth` only the cookies count. For what the server writes without a request (a mail), `chosenTimeZone(auth, userId)` is the person's choice or null.
+- **The zone** is the person's choice (the Profile card's "Time zone", a `timeZone` field of their Better Auth user, so it holds on every device), else the zone their browser reported (`ZONE_SCRIPT`, loaded with `next/script`'s `beforeInteractive` in the root layout, writes it into a `tz` cookie for the next request; a plain `<script>` makes React warn whenever it renders the layout in the browser), else UTC. A zone Intl doesn't know is passed over. `display(headers, auth)` returns `{ timeZone, theme }` for the request; without `auth` only the cookies count. For what the server writes without a request (a mail), `chosenTimeZone(auth, userId)` is the person's choice or null.
 - **Dates** are written by `stamp(lang, timeZone, length, format)` in four lengths: `short` ("Dec 3, 19:14" / "3. Dez., 19:14", for lists), `long` ("Dec 3, 2026, 19:14" / "3. Dez. 2026, 19:14"), `clock` ("19:14") and `tick` ("19:14:05"). The app sets its `DateFormat` once: `{ hourCycle: "h23" }` for a 24-hour clock (without it the language decides), and `lengths` for its own options of a length. The server and the browser format with the same options and zone, so a page hydrates without a mismatch.
 - **The theme menu** is the app's own, in its look; it calls `setTheme(theme)` (`next-app-kit-ui`), which writes the cookie and sets `data-theme` on `<html>` at once (none for the device's, so the CSS follows `prefers-color-scheme`).
 
@@ -192,10 +192,10 @@ export const FORMAT: DateFormat = { hourCycle: "h23" };
 const settings = await display(await headers(), await auth());
 return (
   <html lang={lang} data-theme={themeAttribute(settings.theme)}>
-    <head>
-      <script dangerouslySetInnerHTML={{ __html: ZONE_SCRIPT }} />
-    </head>
     <body>
+      <Script id="time-zone" strategy="beforeInteractive">
+        {ZONE_SCRIPT}
+      </Script>
       <DisplaySettings lang={lang} display={settings} format={FORMAT}>
         {children}
       </DisplaySettings>

@@ -60,7 +60,7 @@ export function displayOfCookies(header: string | null | undefined): Display {
 export const COOKIE_SECONDS = 60 * 60 * 24 * 365;
 
 /**
- * Runs in the page's head before it is drawn (`<script dangerouslySetInnerHTML={{ __html: ZONE_SCRIPT }} />`): tells the server the
+ * Runs before the page is drawn (`<Script id="time-zone" strategy="beforeInteractive">{ZONE_SCRIPT}</Script>` from next/script in the root layout): tells the server the
  * browser's time zone, for the next request. It writes the cookie only when the zone changed.
  */
 export const ZONE_SCRIPT = `try{var z=encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);if(document.cookie.indexOf("${ZONE_COOKIE}="+z)<0)document.cookie="${ZONE_COOKIE}="+z+";path=/;max-age=${COOKIE_SECONDS};samesite=lax"}catch(e){}`;
