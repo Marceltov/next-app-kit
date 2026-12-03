@@ -34,7 +34,12 @@ export type Look = Partial<
   >
 >;
 
-export type LookProps = { lang: string; timeZone?: string; look?: Look; texts?: Partial<AccountTexts> };
+/**
+ * `dateFormat` is how the cards write a date: `Intl.DateTimeFormatOptions` over the default `{ dateStyle: "medium", timeStyle: "short" }`
+ * (e.g. `{ hourCycle: "h23" }` for a 24-hour clock). Options that name parts of their own (`year`, `hour`, …) replace the two styles, which
+ * Intl won't mix with them. The zone is always `timeZone`.
+ */
+export type LookProps = { lang: string; timeZone?: string; dateFormat?: Intl.DateTimeFormatOptions; look?: Look; texts?: Partial<AccountTexts> };
 type Value = { t: AccountTexts; look: Look; stamp: (iso: string) => string };
 
 const Context = createContext<Value | null>(null);
@@ -45,9 +50,13 @@ export function useAccount(): Value {
   return value;
 }
 
-export function AccountLook({ lang, timeZone, look = {}, texts, children }: LookProps & { children: ReactNode }) {
+// Intl throws when a style and a part of its own are both given, so an app's parts replace the default styles instead.
+const PARTS = ["weekday", "era", "year", "month", "day", "dayPeriod", "hour", "minute", "second", "fractionalSecondDigits", "timeZoneName"] as const;
+
+export function AccountLook({ lang, timeZone, dateFormat = {}, look = {}, texts, children }: LookProps & { children: ReactNode }) {
+  const styles: Intl.DateTimeFormatOptions = PARTS.some((part) => dateFormat[part] !== undefined) ? {} : { dateStyle: "medium", timeStyle: "short" };
   // The zone is the app's, never the browser's: server and browser would render different times.
-  const format = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone ?? "UTC" });
+  const format = new Intl.DateTimeFormat(lang, { ...styles, ...dateFormat, timeZone: timeZone ?? "UTC" });
   const value = { t: { ...(TEXTS[lang] ?? en), ...texts }, look, stamp: (iso: string) => format.format(new Date(iso)) };
   return <Context value={value}>{children}</Context>;
 }

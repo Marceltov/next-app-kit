@@ -158,9 +158,10 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 
 ## The account page
 
-`next-app-kit-ui` is installed beside the kit ([Install](#install)). Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone look texts>`:
+`next-app-kit-ui` is installed beside the kit ([Install](#install)). Never list it in `serverExternalPackages`: its components must be bundled (ADR 0004). The page is a server component that asks `accountData(headers, auth)` (null without a session) and lays the cards out inside `<AccountLook lang timeZone dateFormat look texts>`:
 
 - `look` gives class names by what they are for (`panel`, `title`, `field`, `button`, …); the cards bring none.
+- `timeZone` is the zone of every date on the cards (UTC without it). `dateFormat` is how they are written: `Intl.DateTimeFormatOptions` over the default `{ dateStyle: "medium", timeStyle: "short" }`, so `dateFormat={{ hourCycle: "h23" }}` gives "Dec 3, 2026, 19:47" in English. Options that name parts of their own (`year`, `hour`, …) replace the two styles, which Intl won't mix with them; a `timeZone` in it is not used.
 - `lang` is `de` or `en`. `texts` puts an app's own words over any of them; functions can't cross from a server component, so an app that uses it wraps `AccountLook` in a "use client" file.
 - `actions` are four server actions of the app: `createToken`, `revokeToken`, `endConnection`, each one call into `next-app-kit/account` followed by `revalidatePath`, and `refresh`, which only revalidates.
 
