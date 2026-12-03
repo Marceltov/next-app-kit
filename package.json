@@ -26,6 +26,10 @@
       "types": "./dist/account/index.d.ts",
       "default": "./dist/account/index.js"
     },
+    "./display": {
+      "types": "./dist/display/index.d.ts",
+      "default": "./dist/display/index.js"
+    },
     "./mcp": {
       "types": "./dist/mcp/index.d.ts",
       "default": "./dist/mcp/index.js"

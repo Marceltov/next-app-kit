@@ -1,8 +1,11 @@
 "use client";
-// How the cards look is the app's: it gives class names, and the cards bring none of their own. The language and the time zone come the
-// same way, once, around all of them. What a server component passes must be plain data; words of the app's own are functions, so they
-// are set in the app's "use client" file.
+// How the cards look is the app's: it gives class names, and the cards bring none of their own. The language comes the same way, once,
+// around all of them; the time zone and the date format come from <DisplaySettings> (the app's own, for every date of the page), or as
+// props that override it. What a server component passes must be plain data; words of the app's own are functions, so they are set in the
+// app's "use client" file.
 import { createContext, useContext, type ReactNode } from "react";
+import { stamp } from "next-app-kit/display";
+import { useDisplaySettings } from "./display.js";
 import { en, TEXTS, type AccountTexts } from "./texts.js";
 
 /** Class names by what they are for. `heading` is a page's h1, `row` a line of a list, `fields` a form's fields side by side, `stack` the sign-in form; from `dialog` on, a question before something is gone. */
@@ -35,9 +38,10 @@ export type Look = Partial<
 >;
 
 /**
- * `dateFormat` is how the cards write a date: `Intl.DateTimeFormatOptions` over the default `{ dateStyle: "medium", timeStyle: "short" }`
- * (e.g. `{ hourCycle: "h23" }` for a 24-hour clock). Options that name parts of their own (`year`, `hour`, …) replace the two styles, which
- * Intl won't mix with them. The zone is always `timeZone`.
+ * Inside `<DisplaySettings>`, the cards write dates as the rest of the page does: its `long` length, in its zone and format. `timeZone` and
+ * `dateFormat` override that. `dateFormat` is then how the cards write a date: `Intl.DateTimeFormatOptions` over the default
+ * `{ dateStyle: "medium", timeStyle: "short" }` (e.g. `{ hourCycle: "h23" }` for a 24-hour clock). Options that name parts of their own
+ * (`year`, `hour`, …) replace the two styles, which Intl won't mix with them. The zone is always `timeZone`, else the page's, else UTC.
  */
 export type LookProps = { lang: string; timeZone?: string; dateFormat?: Intl.DateTimeFormatOptions; look?: Look; texts?: Partial<AccountTexts> };
 type Value = { t: AccountTexts; look: Look; stamp: (iso: string) => string };
@@ -53,12 +57,22 @@ export function useAccount(): Value {
 // Intl throws when a style and a part of its own are both given, so an app's parts replace the default styles instead.
 const PARTS = ["weekday", "era", "year", "month", "day", "dayPeriod", "hour", "minute", "second", "fractionalSecondDigits", "timeZoneName"] as const;
 
-export function AccountLook({ lang, timeZone, dateFormat = {}, look = {}, texts, children }: LookProps & { children: ReactNode }) {
-  const styles: Intl.DateTimeFormatOptions = PARTS.some((part) => dateFormat[part] !== undefined) ? {} : { dateStyle: "medium", timeStyle: "short" };
-  // The zone is the app's, never the browser's: server and browser would render different times.
-  const format = new Intl.DateTimeFormat(lang, { ...styles, ...dateFormat, timeZone: timeZone ?? "UTC" });
-  const value = { t: { ...(TEXTS[lang] ?? en), ...texts }, look, stamp: (iso: string) => format.format(new Date(iso)) };
+export function AccountLook({ lang, timeZone, dateFormat, look = {}, texts, children }: LookProps & { children: ReactNode }) {
+  const page = useDisplaySettings();
+  // The zone is the one the server rendered with, never the browser's own: server and browser would render different times.
+  const zone = timeZone ?? page?.timeZone ?? "UTC";
+  const value = {
+    t: { ...(TEXTS[lang] ?? en), ...texts },
+    look,
+    stamp: page && !dateFormat ? stamp(lang, zone, "long", page.format) : ownStamp(lang, zone, dateFormat),
+  };
   return <Context value={value}>{children}</Context>;
+}
+
+function ownStamp(lang: string, timeZone: string, dateFormat: Intl.DateTimeFormatOptions = {}) {
+  const styles: Intl.DateTimeFormatOptions = PARTS.some((part) => dateFormat[part] !== undefined) ? {} : { dateStyle: "medium", timeStyle: "short" };
+  const format = new Intl.DateTimeFormat(lang, { ...styles, ...dateFormat, timeZone });
+  return (iso: string) => format.format(new Date(iso));
 }
 
 /** One card: its heading, what it is for, what it holds, and what went wrong. */

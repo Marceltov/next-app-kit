@@ -3,7 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "paths": { "next-app-kit/account": ["../src/account/index.ts"] }
+    "paths": { "next-app-kit/account": ["../src/account/index.ts"], "next-app-kit/display": ["../src/display/index.ts"] }
   },
   "include": ["src"]
 }
