@@ -27,3 +27,9 @@ export async function endConnection(id: string) {
   await refresh();
   return result;
 }
+
+export async function saveTimeZone(zone: string | null) {
+  const result = await account.saveTimeZone(await headers(), await auth(), zone);
+  await refresh();
+  return result;
+}
