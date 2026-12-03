@@ -61,6 +61,14 @@ it("shows times in the app's zone, not the machine's", () => {
   expect(render({ lang: "en" })).toContain("3:04");
 });
 
+it("writes dates the default way, or the app's", () => {
+  expect(render({ lang: "en" })).toContain("Jan 2, 2026, 3:04 AM");
+  expect(render({ lang: "en", dateFormat: { hourCycle: "h23" } })).toContain("Jan 2, 2026, 03:04<");
+  expect(render({ lang: "en", dateFormat: { hourCycle: "h23", timeZone: "America/New_York" }, timeZone: "Asia/Tokyo" })).toContain("Jan 2, 2026, 12:04<");
+  expect(render({ lang: "en", dateFormat: { hourCycle: "h23", timeZone: "Asia/Tokyo" } })).toContain("Jan 2, 2026, 03:04<");
+  expect(render({ lang: "en", dateFormat: { year: "numeric", month: "2-digit", day: "2-digit" } })).toContain("01/02/2026");
+});
+
 it("the sign-in page says whom it is for, and the consent page who asks", () => {
   const view = { methods: { email: true, passkey: true, providers: [] }, next: "/", signInPage: "/signin", refused: null };
   const page = (forAssistant: boolean) =>
