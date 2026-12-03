@@ -156,7 +156,7 @@
   },
   "dependencies": {
     "busboy": "1.6.0",
-    "sesamcp": "0.3.2"
+    "sesamcp": "0.5.0"
   },
   "allowScripts": {
     "better-sqlite3": false

@@ -57,11 +57,10 @@ describe("ui/package.json", () => {
 });
 
 describe("next-app-kit/display", () => {
-  it("imports no server module, so a browser bundle can take it: only its own files, the migrations runner, and types", () => {
+  it("imports no server module, so a browser bundle can take it: only its own files, and types", () => {
     const dir = join(root, "src/display");
     for (const f of readdirSync(dir).filter((n) => !n.includes(".test.")))
       for (const line of readFileSync(join(dir, f), "utf8").split("\n"))
-        if (/^(import|export) .* from "/.test(line) && !/^import type /.test(line))
-          expect(line, f).toMatch(/ from "(\.\/[a-z]+|\.\.\/migrations\/index)\.js";$/);
+        if (/^(import|export) .* from "/.test(line) && !/^import type /.test(line)) expect(line, f).toMatch(/ from "\.\/[a-z]+\.js";$/);
   });
 });

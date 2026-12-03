@@ -3,13 +3,14 @@
 import { describe, expect, it } from "vitest";
 import { createToken, accountData, endConnection, revokeToken, saveTimeZone, type NewToken } from "./index.js";
 import { freshAuth, signedInCookie } from "sesamcp/testing";
+import { TIME_ZONE_FIELD } from "../display/index.js";
 import { createApiToken, listApiTokens } from "sesamcp/tokens";
 
 const ADA = "ada@example.com";
 const BOB = "bob@example.com";
 
 async function setup() {
-  const { auth } = await freshAuth("TEST", { apiTokenPrefix: "tst_" });
+  const { auth } = await freshAuth("TEST", { apiTokenPrefix: "tst_", userFields: { ...TIME_ZONE_FIELD } });
   const as = async (email: string) => new Headers({ cookie: await signedInCookie(auth, email) });
   const idOf = async (h: Headers) => (await auth.api.getSession({ headers: h }))!.user.id;
   return { auth, as, idOf };

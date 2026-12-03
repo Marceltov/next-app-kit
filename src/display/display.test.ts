@@ -14,6 +14,7 @@ import {
   stamp,
   themeAttribute,
   themeOf,
+  TIME_ZONE_FIELD,
   timeZones,
   ZONE_SCRIPT,
 } from "./index.js";
@@ -103,7 +104,7 @@ describe("dates", () => {
 
 describe("a person's zone", () => {
   async function setup() {
-    const { auth } = await freshAuth("TEST");
+    const { auth } = await freshAuth("TEST", { userFields: { ...TIME_ZONE_FIELD } });
     const as = async (email: string) => new Headers({ cookie: await signedInCookie(auth, email) });
     const idOf = async (h: Headers) => (await auth.api.getSession({ headers: h }))!.user.id;
     return { auth, as, idOf };
@@ -128,13 +129,25 @@ describe("a person's zone", () => {
     expect(await chosenTimeZone(auth, ada)).toBeNull();
   });
 
-  it("goes with the account", async () => {
+  it("is a field of the person's user, which the person can't set through Better Auth's own endpoint", async () => {
     const { auth, as, idOf } = await setup();
-    const ada = await idOf(await as("ada@example.com"));
-    await keepTimeZone(auth, ada, "Asia/Tokyo");
-    const db = (auth.options as unknown as { database: { prepare(sql: string): { run(...p: unknown[]): unknown; get(): unknown } } }).database;
-    db.prepare(`delete from "user" where "id" = ?`).run(ada);
-    expect(db.prepare(`select count(*) as n from "displaySetting"`).get()).toEqual({ n: 0 });
+    const ada = await as("ada@example.com");
+    await keepTimeZone(auth, await idOf(ada), "Asia/Tokyo");
+    expect((await auth.api.getSession({ headers: ada }))!.user.timeZone).toBe("Asia/Tokyo");
+    await expect(auth.api.updateUser({ headers: ada, body: { timeZone: "Mars/Olympus" } as never })).rejects.toThrow("not allowed");
+    expect(await chosenTimeZone(auth, await idOf(ada))).toBe("Asia/Tokyo");
+  });
+
+  it("needs the field in openAuth's userFields to be kept, and is the device's without it", async () => {
+    const { auth } = await freshAuth("TEST");
+    const id = (await auth.api.getSession({ headers: new Headers({ cookie: await signedInCookie(auth, "ada@example.com") }) }))!.user.id;
+    expect(await chosenTimeZone(auth, id)).toBeNull();
+    await expect(keepTimeZone(auth, id, "Asia/Tokyo")).rejects.toThrow("TIME_ZONE_FIELD");
+  });
+
+  it("is refused for a person who is gone", async () => {
+    const { auth } = await setup();
+    expect(await keepTimeZone(auth, "nobody", "Asia/Tokyo")).toBe(false);
   });
 
   it("wins over the browser's in what a page renders with, for the signed-in person only", async () => {

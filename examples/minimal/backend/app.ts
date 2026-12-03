@@ -2,6 +2,7 @@
 // Everything an app on the kit has to write is here; the route files under app/ are one line each.
 import { join } from "node:path";
 import { mailTexts } from "next-app-kit/account";
+import { TIME_ZONE_FIELD } from "next-app-kit/display";
 import { defineTool, type McpContext } from "next-app-kit/mcp";
 import type { RestApp } from "next-app-kit/next";
 import type { Op } from "next-app-kit/rest";
@@ -47,6 +48,8 @@ async function open(): Promise<App> {
     apiTokenPrefix: "min_",
     pages: { signIn: SIGN_IN_PAGE },
     texts: mailTexts("Minimal"),
+    // The person's own time zone, which the account page's Profile card sets (next-app-kit/display).
+    userFields: { ...TIME_ZONE_FIELD },
   });
   return {
     auth,
