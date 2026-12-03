@@ -8,6 +8,7 @@ import {
   ConfirmDialog,
   ConsentPage,
   de,
+  DisplaySettings,
   en,
   Passkeys,
   Profile,
@@ -22,6 +23,7 @@ import {
 const account = {
   name: "Ada",
   email: "ada@example.com",
+  timeZone: null,
   passkeys: [{ id: "p", name: "", createdAt: "2026-01-02T03:04:05.000Z" }],
   otherSessions: 2,
   connections: [],
@@ -106,4 +108,39 @@ it("dialogs and tabs need nothing around them, and wear only the app's class nam
   expect(tabs("1")).not.toContain("class=");
   expect(tabs("2", { tab: "t", selected: "s" })).toMatch(/aria-selected="false"[^>]*class="t".*aria-selected="true"[^>]*class="s"/);
   expect(tabs("nope")).toMatch(/aria-selected="true"[^>]*>One/);
+});
+
+const page = (display: { timeZone: string; theme: "system" }, format: object | undefined, look: LookProps) =>
+  renderToStaticMarkup(
+    h(DisplaySettings, { lang: "en", display, format, children: null }, h(AccountLook, { ...look, children: null }, h(Passkeys, { account, actions }))),
+  );
+
+it("inside the page's display settings, writes dates as the page does, unless the app overrides them", () => {
+  const tokyo = { timeZone: "Asia/Tokyo", theme: "system" as const };
+  expect(page(tokyo, { hourCycle: "h23" }, { lang: "en" })).toContain("since Jan 2, 2026, 12:04<");
+  expect(page(tokyo, { hourCycle: "h23" }, { lang: "de" })).toContain("seit 2. Jan. 2026, 12:04<");
+  expect(page(tokyo, undefined, { lang: "en", timeZone: "UTC" })).toContain("since Jan 2, 2026, 03:04 AM<");
+  expect(page(tokyo, { hourCycle: "h23" }, { lang: "en", dateFormat: { dateStyle: "short" } })).toContain("since 1/2/26, 12:04 PM<");
+});
+
+it("writes a date on the server as the browser's provider does", async () => {
+  const { stamp } = await import("next-app-kit/display");
+  const server = stamp("de", "Asia/Tokyo", "long", { hourCycle: "h23" })(account.passkeys[0]!.createdAt);
+  expect(page({ timeZone: "Asia/Tokyo", theme: "system" }, { hourCycle: "h23" }, { lang: "de" })).toContain(`seit ${server}<`);
+});
+
+it("offers the time zone on the Profile card only when the app can keep it, the device's first", () => {
+  const profile = (withZone: boolean, timeZone: string | null) =>
+    renderToStaticMarkup(
+      h(
+        AccountLook,
+        { lang: "de", children: null },
+        h(Profile, { account: { ...account, timeZone }, actions: withZone ? { ...actions, saveTimeZone: refused } : actions }),
+      ),
+    );
+  expect(profile(false, null)).not.toContain(de.timeZone);
+  const shown = profile(true, "America/New_York");
+  expect(shown).toContain(`>${de.timeZone}<select`);
+  expect(shown).toMatch(/<option value="">Gerät<\/option><option value="America\/New_York" selected="">America\/New York<\/option><\/select>/);
+  expect(shown).toContain(`>${de.timeZoneSave}</button>`);
 });

@@ -26,6 +26,10 @@
       "types": "./dist/account/index.d.ts",
       "default": "./dist/account/index.js"
     },
+    "./display": {
+      "types": "./dist/display/index.d.ts",
+      "default": "./dist/display/index.js"
+    },
     "./mcp": {
       "types": "./dist/mcp/index.d.ts",
       "default": "./dist/mcp/index.js"
@@ -152,7 +156,7 @@
   },
   "dependencies": {
     "busboy": "1.6.0",
-    "sesamcp": "0.3.2"
+    "sesamcp": "0.5.0"
   },
   "allowScripts": {
     "better-sqlite3": false

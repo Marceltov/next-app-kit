@@ -1,7 +1,8 @@
 "use client";
 // The cards of a person's own page. Each stands alone: the app lays them out, beside its own.
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import type { AccountActions, AccountData, AccountProblem } from "next-app-kit/account";
+import { timeZones } from "next-app-kit/display";
 import { authClient, codeOf, passkeyClosed } from "./client.js";
 import { ConfirmDialog } from "./dialog.js";
 import { Card, Row, useAccount } from "./look.js";
@@ -10,8 +11,17 @@ import type { AccountTexts } from "./texts.js";
 const problemText = (t: AccountTexts, p: AccountProblem | null) =>
   p === null ? null : p === "signed_out" ? t.signedOut : p === "name_missing" ? t.tokenNameMissing : t.failed;
 
-/** The person's name, which they may change, and the address they sign in with, which stays: the allowlist names it. */
-export function Profile({ account, actions }: { account: Pick<AccountData, "name" | "email">; actions: Pick<AccountActions, "refresh"> }) {
+/**
+ * The person's name, which they may change, the address they sign in with, which stays (the allowlist names it), and the time zone of
+ * their dates, when the app passes `saveTimeZone`: their device's, or one they choose for every device.
+ */
+export function Profile({
+  account,
+  actions,
+}: {
+  account: Pick<AccountData, "name" | "email"> & Partial<Pick<AccountData, "timeZone">>;
+  actions: Pick<AccountActions, "refresh" | "saveTimeZone">;
+}) {
   const { t, look } = useAccount();
   const [name, setName] = useState(account.name);
   const [state, setState] = useState<"saved" | "failed" | null>(null);
@@ -46,7 +56,69 @@ export function Profile({ account, actions }: { account: Pick<AccountData, "name
           </span>
         ) : null}
       </form>
+      {actions.saveTimeZone ? <TimeZone chosen={account.timeZone ?? null} save={actions.saveTimeZone} refresh={actions.refresh} /> : null}
     </Card>
+  );
+}
+
+// The zones and the device's own are the browser's to say: the server renders the choice alone, so its list can't differ from the
+// browser's and break hydration. The list fills in once the page is live.
+const never = () => () => {};
+let zones: { all: string[]; device: string | null } | null = null;
+const browserZones = () => {
+  if (!zones) {
+    let device: string | null = null;
+    try {
+      device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      // A browser without a zone: the device's stays unnamed.
+    }
+    zones = { all: timeZones(), device };
+  }
+  return zones;
+};
+
+function TimeZone({ chosen, save, refresh }: { chosen: string | null; save: NonNullable<AccountActions["saveTimeZone"]>; refresh: () => Promise<void> }) {
+  const { t, look } = useAccount();
+  const live = useSyncExternalStore(never, browserZones, () => null);
+  const [zone, setZone] = useState(chosen ?? "");
+  const [state, setState] = useState<"saved" | "failed" | null>(null);
+  const options = [...new Set([...(chosen ? [chosen] : []), ...(live?.all ?? [])])].sort();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await save(zone || null);
+    setState(r.problem ? "failed" : "saved");
+    if (!r.problem) await refresh();
+  };
+  return (
+    <form onSubmit={(e) => void submit(e)} className={look.fields}>
+      <label className={look.label}>
+        {t.timeZone}
+        <select
+          className={look.field}
+          value={zone}
+          onChange={(e) => {
+            setZone(e.target.value);
+            setState(null);
+          }}
+        >
+          <option value="">{t.timeZoneDevice(live?.device ?? null)}</option>
+          {options.map((z) => (
+            <option key={z} value={z}>
+              {z.replaceAll("_", " ")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className={look.button}>
+        {t.timeZoneSave}
+      </button>
+      {state ? (
+        <span role={state === "failed" ? "alert" : "status"} className={state === "failed" ? look.error : look.note}>
+          {state === "failed" ? t.failed : t.saved}
+        </span>
+      ) : null}
+    </form>
   );
 }
 

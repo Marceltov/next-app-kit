@@ -257,3 +257,63 @@ test("a wrong code is said to be wrong", async ({ page }) => {
   await page.getByRole("button", { name: en.checkCode, exact: true }).click();
   await expect(page.getByText(en.wrongCode)).toBeVisible();
 });
+
+test("a date reads the same from the server and the browser, in the zone the browser reported, and the theme holds", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, timezoneId: "Asia/Tokyo" });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("console", (m) => void (m.type() === "error" && errors.push(m.text())));
+  await page.goto("/");
+  // The first visit has no zone yet: UTC on both sides. The script in the head has reported the browser's for the next one.
+  await expect(page.getByTestId("client-date")).toHaveText("Dec 3, 2026, 18:14");
+  await page.reload();
+  await expect(page.getByTestId("zone")).toHaveText("Asia/Tokyo");
+  await expect(page.getByTestId("server-date")).toHaveText("Dec 4, 2026, 03:14");
+  await expect(page.getByTestId("client-date")).toHaveText("Dec 4, 2026, 03:14");
+  expect(errors.filter((e) => /hydrat/i.test(e))).toEqual([]);
+
+  await expect(async () => {
+    await page.getByLabel("Theme").selectOption("dark", { timeout: 1000 });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", { timeout: 1000 });
+  }).toPass();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByLabel("Theme")).toHaveValue("dark");
+  await context.close();
+});
+
+test("the time zone a person chooses wins over the browser's, on every device, until they go back to the device's", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, timezoneId: "Europe/Berlin" });
+  const page = await context.newPage();
+  await page.goto(`/api/test/sign-in?email=${encodeURIComponent(PERSON)}&next=/`);
+  await page.reload();
+  await expect(page.getByTestId("zone")).toHaveText("Europe/Berlin");
+  await page.goto("/account");
+  const zone = page.getByLabel(en.timeZone);
+  await clicked(
+    page,
+    async () => {
+      await zone.selectOption("America/New_York", { timeout: 2000 });
+      await page.getByRole("button", { name: en.timeZoneSave }).click({ timeout: 2000 });
+    },
+    () => expect(page.getByRole("status").filter({ hasText: en.saved })).toBeVisible({ timeout: 4000 }),
+  );
+  await page.goto("/");
+  await expect(page.getByTestId("zone")).toHaveText("America/New_York");
+  await expect(page.getByTestId("client-date")).toHaveText("Dec 3, 2026, 13:14");
+
+  await page.goto("/account");
+  await expect(zone).toHaveValue("America/New_York");
+  await expect(zone.locator("option").first()).toHaveText(en.timeZoneDevice("Europe/Berlin"));
+  await clicked(
+    page,
+    async () => {
+      await zone.selectOption("", { timeout: 2000 });
+      await page.getByRole("button", { name: en.timeZoneSave }).click({ timeout: 2000 });
+    },
+    () => expect(page.getByRole("status").filter({ hasText: en.saved })).toBeVisible({ timeout: 4000 }),
+  );
+  await page.goto("/");
+  await expect(page.getByTestId("zone")).toHaveText("Europe/Berlin");
+  await context.close();
+});
