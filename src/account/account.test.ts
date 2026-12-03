@@ -1,7 +1,7 @@
 // The account page's server side: what a session sees, and that every action asks for the session itself and touches only that person's
 // tokens and connections, whatever the client sends.
 import { describe, expect, it } from "vitest";
-import { createToken, accountData, endConnection, revokeToken, type NewToken } from "./index.js";
+import { createToken, accountData, endConnection, revokeToken, saveTimeZone, type NewToken } from "./index.js";
 import { freshAuth, signedInCookie } from "sesamcp/testing";
 import { createApiToken, listApiTokens } from "sesamcp/tokens";
 
@@ -21,7 +21,7 @@ describe("accountData", () => {
     const { auth, as, idOf } = await setup();
     const ada = await as(ADA);
     await createApiToken(auth, await idOf(await as(BOB)), { name: "bob's", scope: "read" });
-    expect(await accountData(ada, auth)).toMatchObject({ email: ADA, tokens: [], passkeys: [], connections: [], otherSessions: 0 });
+    expect(await accountData(ada, auth)).toMatchObject({ email: ADA, timeZone: null, tokens: [], passkeys: [], connections: [], otherSessions: 0 });
   });
 
   it("counts the other sessions", async () => {
@@ -69,6 +69,24 @@ describe("the actions", () => {
     expect(await createToken(none, auth, input)).toEqual({ problem: "signed_out" });
     expect(await revokeToken(none, auth, "x")).toEqual({ problem: "signed_out" });
     expect(await endConnection(none, auth, "x")).toEqual({ problem: "signed_out" });
+    expect(await saveTimeZone(none, auth, "Asia/Tokyo")).toEqual({ problem: "signed_out" });
+  });
+
+  it("keep the person's time zone, and only theirs, and go back to the device's", async () => {
+    const { auth, as } = await setup();
+    const [ada, bob] = [await as(ADA), await as(BOB)];
+    expect(await saveTimeZone(ada, auth, "Asia/Tokyo")).toEqual({ problem: null });
+    expect((await accountData(ada, auth))!.timeZone).toBe("Asia/Tokyo");
+    expect((await accountData(bob, auth))!.timeZone).toBeNull();
+    expect(await saveTimeZone(ada, auth, null)).toEqual({ problem: null });
+    expect((await accountData(ada, auth))!.timeZone).toBeNull();
+  });
+
+  it("refuse a time zone Intl doesn't know, or what isn't one", async () => {
+    const { auth, as } = await setup();
+    const ada = await as(ADA);
+    for (const bad of ["Mars/Olympus", "", 3, {}]) expect(await saveTimeZone(ada, auth, bad as string), String(bad)).toEqual({ problem: "failed" });
+    expect((await accountData(ada, auth))!.timeZone).toBeNull();
   });
 
   it("never touch another person's token", async () => {

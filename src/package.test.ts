@@ -49,9 +49,19 @@ describe("ui/package.json", () => {
     for (const [name, version] of Object.entries(ui.peerDependencies)) if (name !== "next-app-kit") expect(pkg.devDependencies[name], name).toBe(version);
   });
 
-  it("imports nothing of the kit but types: the kit is server code", () => {
+  it("imports nothing of the kit but types and next-app-kit/display: the rest of the kit is server code", () => {
     for (const f of readdirSync(join(root, "ui/src")).filter((n) => !n.includes(".test.")))
       for (const line of readFileSync(join(root, "ui/src", f), "utf8").split("\n"))
-        if (/from "(next-app-kit|sesamcp)/.test(line)) expect(line, f).toMatch(/^import type /);
+        if (/from "(next-app-kit|sesamcp)/.test(line) && !line.endsWith(' from "next-app-kit/display";')) expect(line, f).toMatch(/^import type /);
+  });
+});
+
+describe("next-app-kit/display", () => {
+  it("imports no server module, so a browser bundle can take it: only its own files, the migrations runner, and types", () => {
+    const dir = join(root, "src/display");
+    for (const f of readdirSync(dir).filter((n) => !n.includes(".test.")))
+      for (const line of readFileSync(join(dir, f), "utf8").split("\n"))
+        if (/^(import|export) .* from "/.test(line) && !/^import type /.test(line))
+          expect(line, f).toMatch(/ from "(\.\/[a-z]+|\.\.\/migrations\/index)\.js";$/);
   });
 });
