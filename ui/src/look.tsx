@@ -69,10 +69,10 @@ export function AccountLook({ lang, timeZone, dateFormat, look = {}, texts, chil
   return <Context value={value}>{children}</Context>;
 }
 
+// Through the kit's stamp, which writes the same text in every engine, so the cards hydrate in Safari as well.
 function ownStamp(lang: string, timeZone: string, dateFormat: Intl.DateTimeFormatOptions = {}) {
   const styles: Intl.DateTimeFormatOptions = PARTS.some((part) => dateFormat[part] !== undefined) ? {} : { dateStyle: "medium", timeStyle: "short" };
-  const format = new Intl.DateTimeFormat(lang, { ...styles, ...dateFormat, timeZone });
-  return (iso: string) => format.format(new Date(iso));
+  return stamp(lang, timeZone, "long", { lengths: { long: { ...styles, ...dateFormat } } });
 }
 
 /** One card: its heading, what it is for, what it holds, and what went wrong. */
