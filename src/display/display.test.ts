@@ -1,6 +1,6 @@
 // The display settings: the zone a page renders with (the person's choice, the browser's report, UTC), the theme cookie, and one way to
 // write dates, the same in each language it is asked for.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshAuth, signedInCookie } from "sesamcp/testing";
 import {
   chosenTimeZone,
@@ -94,6 +94,42 @@ describe("dates", () => {
 
   it("are written in UTC in a zone this Intl doesn't know, rather than breaking the page", () => {
     expect(stamp("en", "Mars/Olympus", "clock", H23)(AT)).toBe("18:14");
+  });
+
+  // Safari's ICU writes "Dec 3, 2026 at 19:14" and "07:14\u202fPM" where Node writes "Dec 3, 2026, 19:14" and "07:14 PM", from the same
+  // options: a page rendered on the server then fails to hydrate in Safari. A stand-in Intl that writes like that must not change a stamp.
+  describe("in a browser whose Intl joins date and time its own way", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const Real = Intl.DateTimeFormat;
+    class LikeSafari extends Real {
+      private both: boolean;
+      constructor(lang?: string | string[], options: Intl.DateTimeFormatOptions = {}) {
+        super(lang, options);
+        const o = this.resolvedOptions();
+        this.both = (o.year ?? o.month ?? o.day ?? options.dateStyle) !== undefined && (o.hour ?? options.timeStyle) !== undefined;
+      }
+      override format(at?: number | Date) {
+        const out = super.format(at).replace(/ (AM|PM)/, "\u202f$1");
+        return this.both ? out.replace(/, (?=\d{1,2}:)/, " at ") : out;
+      }
+    }
+    const likeSafari = () => vi.stubGlobal("Intl", { ...Intl, DateTimeFormat: LikeSafari });
+
+    it("are still written as on the server", () => {
+      const server = ["short", "long", "clock", "tick"].map((l) => stamp("en", "Europe/Berlin", l as "long")(AT));
+      expect(server).toEqual(["Dec 3, 07:14 PM", "Dec 3, 2026, 07:14 PM", "07:14 PM", "07:14:05 PM"]);
+      likeSafari();
+      expect(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(AT))).toContain(" at ");
+      expect(["short", "long", "clock", "tick"].map((l) => stamp("en", "Europe/Berlin", l as "long")(AT))).toEqual(server);
+    });
+
+    it("keep an app's own styles", () => {
+      const format = { lengths: { long: { dateStyle: "medium", timeStyle: "short" } } } as const;
+      const server = stamp("en", "UTC", "long", format)(AT);
+      expect(server).toBe("Dec 3, 2026, 6:14 PM");
+      likeSafari();
+      expect(stamp("en", "UTC", "long", format)(AT)).toBe(server);
+    });
   });
 
   it("take what a database or JSON holds", () => {

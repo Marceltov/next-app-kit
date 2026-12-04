@@ -23,7 +23,7 @@ Every app shows dates and has a light and a dark look, and each built the same p
 
 - Good: the zone comes with the session `display()` asks for anyway, and goes with the account.
 - Good: an app's `theme.ts` and `dates.ts` shrink to its format (one line) and its theme menu's look; the account cards write dates as the rest of the page; a person's zone holds on every device and for what the server writes without a browser (`chosenTimeZone(auth, userId)`).
-- Good: the server and the browser format with the same options and the same zone, so a page hydrates without a mismatch; the zone list on the Profile card is the browser's, filled in after hydration, so it can't differ either.
+- Good: the server and the browser format with the same options and the same zone, so a page hydrates without a mismatch (amended: the same options are not enough, as Safari's ICU joins a date and a time with "at" where Node's writes a comma, and spaces "PM" with U+202F; `stamp` writes the date and the time apart and joins them with plain spaces); the zone list on the Profile card is the browser's, filled in after hydration, so it can't differ either.
 - Bad: an app must pass `TIME_ZONE_FIELD` to `openAuth` (and to `freshAuth` in its tests); without it `chosenTimeZone` is null and `saveTimeZone` throws, naming the field.
 - Bad: `display()` asks for the session when given `auth`; a page that also calls `accountData` asks twice.
 - Bad: a zone the server's Intl knows but an older browser's doesn't is written in UTC in that browser.
