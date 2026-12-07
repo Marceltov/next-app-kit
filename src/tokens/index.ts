@@ -1,2 +1,2 @@
-// next-app-kit/tokens: Sesamcp's API tokens.
+// next-app-kit/tokens: SesaMCP's API tokens.
 export * from "sesamcp/tokens";
