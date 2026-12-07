@@ -1,4 +1,4 @@
-// next-app-kit/mail: the app's own mail (the sign-in mail is Sesamcp's), through the same SMTP. A failed send throws; the caller logs it
+// next-app-kit/mail: the app's own mail (the sign-in mail is SesaMCP's), through the same SMTP. A failed send throws; the caller logs it
 // without the address.
 export type Mail = { to: string; subject: string; text: string };
 export type SendMail = (mail: Mail) => Promise<void>;

@@ -1,8 +1,8 @@
 # next-app-kit
 
-Sign-in, API tokens, the MCP endpoint and its OAuth, REST with its OpenAPI document, migrations and multipart uploads for Next.js apps: the infrastructure each of [Marceltov](https://github.com/Marceltov)'s apps carried as its own copy, extracted from [noticebox](https://github.com/noticebox/noticebox) so it lives once. Sign-in, API tokens, MCP and the testing helpers are [Sesamcp](https://github.com/Marceltov/sesamcp) (`sesamcp` on this package, re-exported under the same names); REST, multipart, files, migrations and the Next.js handlers are here.
+Sign-in, API tokens, the MCP endpoint and its OAuth, REST with its OpenAPI document, migrations and multipart uploads for Next.js apps: the infrastructure each of [Marceltov](https://github.com/Marceltov)'s apps carried as its own copy, extracted from [noticebox](https://github.com/noticebox/noticebox) so it lives once. Sign-in, API tokens, MCP and the testing helpers are [SesaMCP](https://github.com/Marceltov/sesamcp) (`sesamcp` on this package, re-exported under the same names); REST, multipart, files, migrations and the Next.js handlers are here.
 
-Licence: AGPL-3.0, because it is built on Sesamcp; releases before 0.3.0 stay Apache-2.0.
+Licence: AGPL-3.0, because it is built on SesaMCP; releases before 0.3.0 stay Apache-2.0.
 
 ## What is in it
 
