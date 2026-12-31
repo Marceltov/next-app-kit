@@ -7,7 +7,7 @@
 import type { Uploads } from "../uploads/index.js";
 import { once } from "../once.js";
 import { mcpRoute, type McpContext } from "../mcp/index.js";
-import { restRoute, type OpenApiInfo, type Op } from "../rest/index.js";
+import { ownRestRoute, restRoute, type OpenApiInfo, type Op, type OwnCaller, type OwnRest } from "../rest/index.js";
 import { signInSettingsOf, type Auth, type SignInSettings } from "../signin/index.js";
 import { apiResourceMetadataRoute, authServerMetadataRoute, openIdConfigRoute, safeNext, type Person } from "../signin/index.js";
 import { restCaller } from "../tokens/index.js";
@@ -57,16 +57,25 @@ export function mcpHandler(getCtx: Getter<McpContext>): { POST: Handler; GET: Ha
 /** What /api/v1 serves: the app's operations and the context they get, the sign-in that says who a caller is, the log, and the OpenAPI info. */
 export type RestApp<Ctx> = { auth: Auth; signIn: SignInSettings; ops: Op<Ctx>[]; ctx: Ctx; log: (line: string) => void; openApi?: OpenApiInfo };
 
+type RestHandlers = Record<"GET" | "POST" | "PUT" | "PATCH" | "DELETE", Handler>;
+
 /** app/api/v1/[...path]/route.ts: every operation of the app's table, and /api/v1/openapi.json when `openApi` is given. */
-export function restHandler<Ctx>(getApp: Getter<RestApp<Ctx>>): Record<"GET" | "POST" | "PUT" | "PATCH" | "DELETE", Handler> {
+export function restHandler<Ctx>(getApp: Getter<RestApp<Ctx>>): RestHandlers {
   const app = once(getApp);
-  const handle: Handler = async (req) => {
+  return everyMethod(async (req) => {
     const a = await app();
     const caller = await restCaller(req, a.auth, a.signIn);
     return restRoute(req, a.ops, a.ctx, caller, { base: a.signIn.baseUrl, log: a.log, openApi: a.openApi });
-  };
-  return { GET: handle, POST: handle, PUT: handle, PATCH: handle, DELETE: handle };
+  });
 }
+
+/** app/<prefix>/[...path]/route.ts, such as app/agent/v1/[...path]/route.ts: a table with callers of the app's own, and its openapi.json likewise. */
+export function ownRestHandler<Ctx, Caller extends OwnCaller>(getApi: Getter<OwnRest<Ctx, Caller>>): RestHandlers {
+  const api = once(getApi);
+  return everyMethod(async (req) => ownRestRoute(req, await api()));
+}
+
+const everyMethod = (handle: Handler): RestHandlers => ({ GET: handle, POST: handle, PUT: handle, PATCH: handle, DELETE: handle });
 
 /** app/health/route.ts: what Docker's health check waits for. It says only whether the app answers and its database does. */
 export function healthHandler(answers: () => boolean | Promise<boolean>): { GET: () => Promise<Response> } {

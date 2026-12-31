@@ -10,7 +10,18 @@ import type { Op } from "../rest/index.js";
 import { oauthFor, startHarness, type Harness } from "../harness/index.js";
 import { signedInCookie } from "../testing/index.js";
 import { createApiToken } from "../tokens/index.js";
-import { authHandler, mcpHandler, restHandler, wellKnownHandlers, type RestApp, healthHandler, pagePerson, switchHandler, uploadHandler } from "./index.js";
+import {
+  authHandler,
+  mcpHandler,
+  restHandler,
+  ownRestHandler,
+  wellKnownHandlers,
+  type RestApp,
+  healthHandler,
+  pagePerson,
+  switchHandler,
+  uploadHandler,
+} from "./index.js";
 
 const greet = defineTool({
   name: "greet",
@@ -141,6 +152,28 @@ test("restHandler: an operation with an API token, 401 without, the OpenAPI docu
   const doc = await GET(new Request(`${h.base}/api/v1/openapi.json`));
   expect(doc.status).toBe(200);
   expect(((await doc.json()) as { info: { title: string } }).info.title).toBe("Test API");
+});
+
+test("ownRestHandler: a table under the app's own prefix, for the app's own tokens, with no OAuth metadata", async () => {
+  const { GET, POST } = ownRestHandler(() => ({
+    prefix: "/agent/v1",
+    check: (token: string) => (token === "agt_1" ? { name: "scout", scope: "read" as const } : null),
+    base: h.base,
+    ops: [{ ...OPS[0]!, handle: ({ ctx, caller }: { ctx: string; caller: { name: string } }) => ({ status: 200, body: { ctx, by: caller.name } }) }],
+    ctxOf: (agent: { name: string }) => `for ${agent.name}`,
+    log: () => {},
+    openApi: { title: "Agent API", version: "1" },
+  }));
+  const at = `${h.base}/agent/v1/greeting?name=Grace`;
+  expect((await GET(new Request(at))).headers.get("www-authenticate")).toBe(`Bearer realm="${h.base}/agent/v1"`);
+  const ok = await GET(new Request(at, { headers: { authorization: "Bearer agt_1" } }));
+  expect(await ok.json()).toEqual({ ctx: "for scout", by: "scout" });
+  expect((await POST(new Request(at, { method: "POST" }))).status).toBe(401);
+  const doc = (await (await GET(new Request(`${h.base}/agent/v1/openapi.json`))).json()) as { servers: unknown };
+  expect(doc.servers).toEqual([{ url: `${h.base}/agent/v1` }]);
+  // The OAuth server issues no token for it, so there is no protected-resource metadata to find.
+  const metadata = await wellKnownHandlers(() => h.auth).protectedResource(new Request(`${h.base}/.well-known/oauth-protected-resource/agent/v1`));
+  expect(metadata.status).toBe(404);
 });
 
 test("a getter that fails is asked again at the next request", async () => {

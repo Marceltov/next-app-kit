@@ -16,11 +16,11 @@ One entry point per part; only `next-app-kit/next` imports Next.js.
 | `next-app-kit/display`    | The theme and the time zone a page renders with, a person's own zone, and one way to write dates on the server and in the browser (`display`, `ZONE_SCRIPT`, `stamp`, `DateFormat`, `TIME_ZONE_FIELD`, `chosenTimeZone`, `timeZones`, `themeAttribute`); [Display settings](#display-settings) |
 | `next-app-kit-ui`         | A package of its own: the account page's cards and the sign-in form, React client components in the app's look (`AccountLook`, `Profile`, `Passkeys`, `Sessions`, `Assistants`, `Tokens`, `SignInPage`, `ConsentPage`, `authClient`, `DisplaySettings`, `useDates`, `setTheme`)                |
 | `next-app-kit/mcp`        | The MCP endpoint (Streamable HTTP, POST only): origin and token checks, tools whose results carry `guidance: string[]`, connected clients (`defineTool`, `refuse`, `mcpRoute`, `connections`, `revokeConnection`)                                                                              |
-| `next-app-kit/rest`       | The REST route table under `/api/v1` and its OpenAPI document; every operation mirrors a tool or names why not (`Op`, `fail`, `restRoute`, `openApiDocument`, `checkOpsMirrorTools`)                                                                                                           |
+| `next-app-kit/rest`       | The REST route table under `/api/v1`, or under a prefix of the app's with its own callers, and its OpenAPI document; every operation mirrors a tool or names why not (`Op`, `fail`, `restRoute`, `ownRestRoute`, `openApiDocument`, `checkOpsMirrorTools`)                                     |
 | `next-app-kit/multipart`  | Multipart uploads into a temporary folder, each file field by its own rule, every problem listed (`readMultipart`, `MultipartError`)                                                                                                                                                           |
 | `next-app-kit/files`      | Files of an app's records, stored in chunks in the app's SQLite and served safely (`FileStore`, `fileRoute`, `signedFileUrl`), or on disk (`diskResponse`)                                                                                                                                     |
 | `next-app-kit/migrations` | The migrations runner (`migrate`)                                                                                                                                                                                                                                                              |
-| `next-app-kit/next`       | The route handlers (`authHandler`, `wellKnownHandlers`, `mcpHandler`, `restHandler`, `healthHandler`, `switchHandler`), and who a page is for (`pagePerson`)                                                                                                                                   |
+| `next-app-kit/next`       | The route handlers (`authHandler`, `wellKnownHandlers`, `mcpHandler`, `restHandler`, `ownRestHandler`, `healthHandler`, `switchHandler`), and who a page is for (`pagePerson`)                                                                                                                 |
 | `next-app-kit/database`   | An app's SQLite database: kysely over better-sqlite3, WAL, foreign keys, migrated (`openDatabase`)                                                                                                                                                                                             |
 | `next-app-kit/outcome`    | What a refusable domain function returns, its transaction, and the refusal as REST's reply or a tool's (`Outcome`, `mutation`, `answer`, `refused`)                                                                                                                                            |
 | `next-app-kit/mail`       | The app's own mail over SMTP (`smtpSender`)                                                                                                                                                                                                                                                    |
@@ -137,15 +137,16 @@ Apps keep their migration list in `backend/db/migrations.ts` and run it with the
 
 `next-app-kit/next` holds the route handlers; each route file of an app is one line over its own runtime (`examples/minimal/backend/app.ts`). Each handler takes a getter, asked at the first request (so `next build` opens no database) and only once, unless it threw:
 
-| Route file                                                        | Export                                                                                         |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `app/api/auth/[...all]/route.ts`                                  | `export const { GET, POST } = authHandler(auth)`                                               |
-| `app/.well-known/oauth-authorization-server/[...issuer]/route.ts` | `export const GET = wellKnownHandlers(auth).authorizationServer`                               |
-| `app/.well-known/openid-configuration/[...issuer]/route.ts`       | `export const GET = wellKnownHandlers(auth).openidConfiguration`                               |
-| `app/.well-known/oauth-protected-resource/[...path]/route.ts`     | `export const GET = wellKnownHandlers(auth).protectedResource` (of `/api/v1` and `/mcp`)       |
-| `app/mcp/route.ts`                                                | `export const { POST, GET, DELETE } = mcpHandler(async () => (await app()).mcp)`               |
-| `app/api/v1/[...path]/route.ts`                                   | `export const { GET, POST, PUT, PATCH, DELETE } = restHandler(async () => (await app()).rest)` |
-| `app/api/test/sign-in/route.ts`                                   | `export const GET = testSignInRoute("PREFIX", auth)` (from `next-app-kit/testing`)             |
+| Route file                                                        | Export                                                                                                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/api/auth/[...all]/route.ts`                                  | `export const { GET, POST } = authHandler(auth)`                                                                                                              |
+| `app/.well-known/oauth-authorization-server/[...issuer]/route.ts` | `export const GET = wellKnownHandlers(auth).authorizationServer`                                                                                              |
+| `app/.well-known/openid-configuration/[...issuer]/route.ts`       | `export const GET = wellKnownHandlers(auth).openidConfiguration`                                                                                              |
+| `app/.well-known/oauth-protected-resource/[...path]/route.ts`     | `export const GET = wellKnownHandlers(auth).protectedResource` (of `/api/v1` and `/mcp`)                                                                      |
+| `app/mcp/route.ts`                                                | `export const { POST, GET, DELETE } = mcpHandler(async () => (await app()).mcp)`                                                                              |
+| `app/api/v1/[...path]/route.ts`                                   | `export const { GET, POST, PUT, PATCH, DELETE } = restHandler(async () => (await app()).rest)`                                                                |
+| `app/<prefix>/[...path]/route.ts`, such as `app/agent/v1/…`       | `export const { GET, POST, PUT, PATCH, DELETE } = ownRestHandler(async () => (await app()).agentRest)` ([Callers of the app's own](#callers-of-the-apps-own)) |
+| `app/api/test/sign-in/route.ts`                                   | `export const GET = testSignInRoute("PREFIX", auth)` (from `next-app-kit/testing`)                                                                            |
 
 ## The sign-in page
 
@@ -230,6 +231,29 @@ A person's connections are the MCP clients and scripts they allowed: `connection
 
 `next-app-kit/rest`'s table is the API's one source. Each `Op<Ctx>` names its `method`, its `path` under /api/v1 with `{params}` (each one described in `params`, the same names: `openApiDocument` throws otherwise), its `query` (a `z.object`) and `body` schemas, its `ok` answer and listed `errors`, and the tool it mirrors (`tool`) or why none can (`noTool`). Its `handle` gets an `Input<Ctx>`, `{ ctx, base, caller, params, query, body, headers }` (the parsed values, the `RestCaller` and the request's headers), and returns a `Reply`, `{ status, body? }` for JSON or `{ status, raw }` for a Response of its own (a file). The caller's `kind` is `token` (an API token) or `oauth` (an OAuth access token for /api/v1); tell them apart by it, not by `actor`. A `Reply` may carry `etag` (a quoted tag, `"<sha256>"`): it goes out as the ETag header, and a GET or HEAD whose `If-None-Match` names it is answered 304 without the body (a write never is) (`ok.etag: true` documents both; a JSON reply with an ETag is `private, no-cache` instead of `no-store`). `etagMatches(ifNoneMatch, etag)` is there for an app's own file routes. `fail(status, message)` is the `Reply` of a refusal, `{ error, code }` with the code from the status (`400 invalid_input`, `403 forbidden`, `404 not_found`, `409 conflict`); a handler that throws answers 500 `internal` and its message is logged as `api <operationId>: <message>`, so it must not carry a secret. An app's tests call `checkOpsMirrorTools(ops, tools)` and compare `openApiDocument(ops, info)` with its committed `openapi.json`.
 
+### Callers of the app's own
+
+An app whose agents, devices or partners hold tokens the app makes itself serves them a table of their own, under a prefix of its own (ADR 0007). It is an `OwnRest`, for `ownRestHandler` in a route file or `ownRestRoute(req, api)` anywhere else:
+
+```ts
+type Agent = { id: string; name: string; scope: "read" | "read+write" };
+
+const agentRest: OwnRest<{ agent: Agent }, Agent> = {
+  prefix: "/agent/v1",
+  check: (token) => agentForToken(token), // an Agent, or null
+  ops: AGENT_OPS, // Op<{ agent: Agent }, Agent>[]
+  ctxOf: (agent) => ({ agent }),
+  base: signIn.baseUrl,
+  log,
+  openApi: { title: "Agent API", version: "1", bearer: "The agent's token (agt_…)" },
+};
+```
+
+- **The two kinds of callers never mix.** `check` alone says who a token is, so an API token, an OAuth token or a page's session is nobody under `/agent/v1` unless the app's `check` accepts it; `/api/v1` takes the kit's callers only. An app may have several `OwnRest`, each with its own prefix and check. `/api/v1` and what is below it can't be such a prefix.
+- `check` gets the bearer token, not the request, and is not asked when there is none. `null` answers 401, with `WWW-Authenticate: Bearer realm="<base>/agent/v1"` (and `error="invalid_token"` when a token was sent); it points to no OAuth metadata, because the OAuth server issues no token for this API. A `check` that throws answers 500 and is logged as `api <prefix>: the check of a token failed: <message>`, with the token taken out.
+- A caller says its `scope`; one with `read` may only GET. The operations get what `check` answered as `caller`. Operations that both tables share are typed `Op<Ctx, OwnCaller>`.
+- `<prefix>/openapi.json` is served when `openApi` is given. For the committed file: `openApiDocument(AGENT_OPS, { ...info, base, prefix: "/agent/v1" })`.
+
 ## A token from the server
 
 Whoever runs the server can make an API token without a browser: the first one of an app nobody has signed in to yet, or one for a script. It is made in the app's own `auth.sqlite`, from the app's own settings in the environment, only for an address on the allowed list (a person who never signed in is made as their first sign-in would make them), and printed once on stdout:
@@ -243,7 +267,7 @@ docker exec -u 1000 <container> node node_modules/next-app-kit/dist/cli.js token
 
 ## Cookies and the app's own routes
 
-The kit's /mcp and /api/v1 take bearer tokens only, never the session cookie, so a page of another site can't drive them. Better Auth's session cookie is `HttpOnly` and `SameSite=Lax`, and the app's own cookie-authenticated POST routes (server actions, route handlers that change something, such as making a token) rely on that: a cross-site POST arrives without the cookie, so it acts for nobody. Keep it that way: don't change the cookie to `SameSite=None`, and don't change anything on a GET.
+The kit's /mcp and its REST tables take bearer tokens only, never the session cookie, so a page of another site can't drive them. Better Auth's session cookie is `HttpOnly` and `SameSite=Lax`, and the app's own cookie-authenticated POST routes (server actions, route handlers that change something, such as making a token) rely on that: a cross-site POST arrives without the cookie, so it acts for nobody. Keep it that way: don't change the cookie to `SameSite=None`, and don't change anything on a GET.
 
 ## Tests
 
