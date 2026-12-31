@@ -1,6 +1,6 @@
 # 7. A REST table has the kit's callers or the app's own, never both
 
-Date: 2026-12-31. Status: proposed.
+Date: 2026-12-31. Status: accepted.
 
 ## Context
 
