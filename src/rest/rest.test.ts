@@ -8,7 +8,7 @@ import { defineTool } from "../mcp/index.js";
 import { personOf } from "../signin/index.js";
 import { cookieOf, oauthFor, signIn, startHarness, type Harness } from "../harness/index.js";
 import { createApiToken, restCaller, type RestCaller } from "../tokens/index.js";
-import { checkOpsMirrorTools, etagMatches, fail, openApiDocument, restRoute, type Op, type RestSettings } from "./index.js";
+import { checkOpsMirrorTools, etagMatches, fail, openApiDocument, ownRestRoute, restRoute, type Op, type OwnRest, type RestSettings } from "./index.js";
 
 type Ctx = { things: string[] };
 
@@ -381,4 +381,160 @@ test("etagMatches: If-None-Match is a list of tags, weak ones and * included", (
   expect(etagMatches('"b"', '"a"')).toBe(false);
   expect(etagMatches(null, '"a"')).toBe(false);
   expect(etagMatches("", '"a"')).toBe(false);
+});
+
+// Tables with callers of the app's own: here robots with rbt_ tokens under /robot/v1, and readers with one token under /feed/v1.
+type Robot = { name: string; scope: "read" | "read+write" };
+type RobotCtx = { things: string[]; robot: string };
+
+const robotOps: Op<RobotCtx, Robot>[] = [
+  {
+    method: "GET",
+    path: "/things",
+    operationId: "listThings",
+    tool: "list_things",
+    summary: "The things",
+    tag: "Things",
+    ok: { status: 200, description: "Every thing", schema: z.object({ things: z.array(z.string()), by: z.string() }) },
+    errors: [401],
+    handle: ({ ctx, caller }) => ({ status: 200, body: { things: ctx.things, by: `${caller.name}/${ctx.robot}` } }),
+  },
+  {
+    method: "POST",
+    path: "/things/{name}",
+    operationId: "addThing",
+    tool: "add_thing",
+    summary: "Add a thing",
+    tag: "Things",
+    params: { name: "The thing's name" },
+    ok: { status: 201, description: "Added" },
+    errors: [401, 403],
+    handle: ({ params }) => ({ status: 201, body: { name: params.name } }),
+  },
+];
+
+const asked: string[] = [];
+const ROBOTS: OwnRest<RobotCtx, Robot> = {
+  base: BASE,
+  log: SETTINGS.log,
+  prefix: "/robot/v1",
+  check: async (token) => {
+    asked.push(token);
+    return token === "rbt_writer" ? { name: "r2", scope: "read+write" } : token === "rbt_reader" ? { name: "c3", scope: "read" } : null;
+  },
+  ops: robotOps,
+  ctxOf: (robot) => ({ things: ["a"], robot: robot.name }),
+  openApi: { title: "Robot API", version: "1" },
+};
+
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+const robot = (method: string, path: string, headers: Record<string, string> = {}, api = ROBOTS) =>
+  ownRestRoute(new Request(`${BASE}${path}`, { method, headers }), api);
+
+test("ownCallers: the app's check says who a token is, and each caller gets a context of their own", async () => {
+  const read = await robot("GET", "/robot/v1/things", bearer("rbt_reader"));
+  expect(read.status).toBe(200);
+  expect(await read.json()).toEqual({ things: ["a"], by: "c3/c3" });
+  expect(await (await robot("GET", "/robot/v1/things", bearer("rbt_writer"))).json()).toEqual({ things: ["a"], by: "r2/r2" });
+  expect((await robot("POST", "/robot/v1/things/b", bearer("rbt_writer"))).status).toBe(201);
+  expect((await robot("POST", "/robot/v1/things/b", bearer("rbt_reader"))).status).toBe(403);
+  // The table is under its own prefix only.
+  for (const path of ["/api/v1/things", "/robot/v10/things", "/robot/v1", "/x/robot/v1/things"])
+    expect((await robot("GET", path, bearer("rbt_writer"))).status, path).toBe(404);
+});
+
+test("ownCallers401: refused before anything else, with a challenge that names this API and no OAuth server", async () => {
+  asked.length = 0;
+  for (const headers of [{}, { cookie: "session=1" }, { authorization: "Basic cmJ0X3dyaXRlcg==" }, { authorization: "Bearer " }]) {
+    const r = await robot("GET", "/robot/v1/nowhere", headers as Record<string, string>);
+    expect(r.status).toBe(401);
+    expect(r.headers.get("www-authenticate")).toBe(`Bearer realm="${BASE}/robot/v1"`);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(await r.json()).toEqual({ error: "a token for this API is needed", code: "unauthorized" });
+  }
+  // The check isn't asked about a request without a bearer token.
+  expect(asked).toEqual([]);
+  const wrong = await robot("GET", "/robot/v1/things", bearer("rbt_wrong"));
+  expect(wrong.status).toBe(401);
+  expect(wrong.headers.get("www-authenticate")).toBe(`Bearer realm="${BASE}/robot/v1", error="invalid_token"`);
+});
+
+test("ownCheckThrows: a check or a context that fails refuses the request, and the token stays out of the log", async () => {
+  const handled: string[] = [];
+  const ops = robotOps.map((o) => ({ ...o, handle: () => (handled.push(o.operationId), { status: 200 }) }));
+  const thrown = (): never => {
+    throw new Error("no row for rbt_writer");
+  };
+  for (const check of [thrown, () => Promise.reject(new Error("no row for rbt_writer"))]) {
+    const r = await robot("GET", "/robot/v1/things", bearer("rbt_writer"), { ...ROBOTS, ops, check });
+    expect(r.status).toBe(500);
+    expect(await r.json()).toEqual({ error: "internal error", code: "internal" });
+    expect(logs.at(-1)).toBe("api /robot/v1: the check of a token failed: no row for <token>");
+  }
+  expect((await robot("GET", "/robot/v1/things", bearer("rbt_writer"), { ...ROBOTS, ops, ctxOf: () => Promise.reject(new Error("closed")) })).status).toBe(500);
+  // An answer that is no caller, which only a check without types can give, is no caller either.
+  for (const answer of [undefined, true, "rbt_writer", {}, { ok: false, error: "no" }, { name: "r2", scope: "admin" }]) {
+    const check = (() => answer) as unknown as typeof ROBOTS.check;
+    expect((await robot("GET", "/robot/v1/things", bearer("rbt_writer"), { ...ROBOTS, ops, check })).status, JSON.stringify(answer)).toBe(401);
+  }
+  expect(handled).toEqual([]);
+});
+
+test("ownPrefix: a prefix that is the kit's callers' or no plain path is refused", async () => {
+  for (const prefix of ["/api/v1", "/api/v1/robots", "", "/", "robot/v1", "/robot/v1/", "//robot", "/robot/../api/v1", "/robot/{id}", "/robot?x"]) {
+    await expect(robot("GET", "/api/v1/things", bearer("rbt_writer"), { ...ROBOTS, prefix }), prefix).rejects.toThrow(/prefix/);
+    expect(() => openApiDocument(robotOps, { title: "T", version: "1", base: BASE, prefix }), prefix).toThrow(/prefix/);
+  }
+});
+
+test("severalTables: each takes its own callers only", async () => {
+  const feed: OwnRest<null, { scope: "read" }> = {
+    ...SETTINGS,
+    prefix: "/feed/v1",
+    check: (token) => (token === "feed" ? { scope: "read" } : null),
+    ops: [{ ...op("GET", "/things", "feedThings"), handle: () => ({ status: 200, body: "feed" }) }],
+    ctxOf: () => null,
+  };
+  const at = (token: string) => ownRestRoute(new Request(`${BASE}/feed/v1/things`, { headers: bearer(token) }), feed);
+  expect(await (await at("feed")).json()).toBe("feed");
+  expect((await at("rbt_writer")).status).toBe(401);
+  expect((await robot("GET", "/robot/v1/things", bearer("feed"))).status).toBe(401);
+});
+
+test("ownOpenApi: the document has the prefix's server URL and says nothing of the kit's tokens", async () => {
+  const served = await robot("GET", "/robot/v1/openapi.json");
+  expect(served.status).toBe(200);
+  const doc = (await served.json()) as {
+    servers: unknown;
+    paths: Record<string, Record<string, { responses: Record<string, { description: string }> }>>;
+    components: { securitySchemes: { bearer: { type: string; scheme: string; description: string } } };
+  };
+  expect(doc).toEqual(openApiDocument(robotOps, { title: "Robot API", version: "1", base: BASE, prefix: "/robot/v1" }));
+  expect(doc.servers).toEqual([{ url: `${BASE}/robot/v1` }]);
+  expect(Object.keys(doc.paths)).toEqual(["/things", "/things/{name}"]);
+  expect(doc.paths["/things"]!.get!.responses["401"]!.description).toBe("No valid token for this API (`unauthorized`)");
+  expect(doc.components.securitySchemes.bearer).toMatchObject({ type: "http", scheme: "bearer" });
+  expect(doc.components.securitySchemes.bearer.description).toContain("A token for this API, checked by the app itself");
+  expect((await robot("GET", "/robot/v1/openapi.json", {}, { ...ROBOTS, openApi: undefined })).status).toBe(401);
+});
+
+test("callersApart: no kit token or page session is a robot, and no robot is a caller of /api/v1", async () => {
+  const api = { ...ROBOTS, base: h.base };
+  const kit = await createApiToken(h.auth, me, { name: "w", scope: "read+write" });
+  if ("error" in kit) throw new Error(kit.error);
+  const { tokens } = await oauthFor(h, `${h.base}/api/v1`, "ada@example.com", { resources: [`${h.base}/api/v1`] });
+  const cookie = cookieOf(await signIn(h, "ada@example.com"));
+  // Each is good where it belongs.
+  expect((await viaToken("GET", "/things", kit.token)).status).toBe(200);
+  expect((await viaToken("GET", "/things", tokens.access_token)).status).toBe(200);
+  expect(await personOf(new Headers({ cookie }), h.auth)).not.toBeNull();
+  for (const headers of [bearer(kit.token), bearer(tokens.access_token), { cookie }] as Record<string, string>[])
+    expect((await ownRestRoute(new Request(`${h.base}/robot/v1/things`, { headers }), api)).status).toBe(401);
+  expect((await viaToken("GET", "/things", "rbt_writer")).status).toBe(401);
+  // Nor does it compile to hand a robots' table to the kit's callers, or the kit's table to robots.
+  // @ts-expect-error the operations need a Robot
+  const swapped = () => restRoute(req("GET", "/things"), robotOps, { things: [], robot: "" }, WRITER, SETTINGS);
+  // @ts-expect-error the operations need a RestCaller
+  const other: OwnRest<Ctx, Robot> = { ...SETTINGS, prefix: "/robot/v1", check: ROBOTS.check, ops: OPS, ctxOf: () => ({ things: [] }) };
+  void [swapped, other];
 });
