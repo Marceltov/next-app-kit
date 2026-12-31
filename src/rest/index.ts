@@ -321,7 +321,7 @@ export function openApiDocument<Ctx, Caller>(ops: Op<Ctx, Caller>[], info: OpenA
   for (const o of ops) {
     // The path's {params} and the declared ones are the same set: one left out of params would be undocumented, one params names that the
     // path lacks never arrives.
-    const inPath = [...o.path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!).sort();
+    const inPath = [...o.path.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!).sort();
     const declared = Object.keys(o.params ?? {}).sort();
     if (inPath.join(",") !== declared.join(","))
       throw new Error(`${o.operationId}: the path's parameters {${inPath.join(", ")}} differ from params {${declared.join(", ")}}`);
